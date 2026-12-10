@@ -59,6 +59,9 @@ export const TEAM_TEXT: Record<string, [string, string]> = {
   "ag.allstatus": ["Alle statussen", "All statuses"],
   "ag.accepted": ["Aanvaard", "Accepted"],
   "ag.toaccept": ["Nog te aanvaarden", "To accept"],
+  "ag.select": ["Overeenkomst selecteren", "Select agreement"],
+  "ag.acceptsel": ["Aanvaarden namens de sponsor…", "Accept on the sponsor's behalf…"],
+  "ag.resetsel": ["Aanvaarding opnieuw vragen…", "Reset acceptance…"],
   "ag.toapprove": ["Wacht op goedkeuring", "Waiting for approval"],
   "ag.requested": ["Aangevraagd door sponsor", "Requested by sponsor"],
   "ag.toinvoice": ["Te factureren", "To invoice"],
@@ -652,6 +655,35 @@ export const TEAM_TEXT: Record<string, [string, string]> = {
   ],
   "dlg.teamaccepttitle": ["Aanvaarden namens de sponsor", "Accept on the sponsor's behalf"],
   "dlg.teamaccept": ["Aanvaarden", "Accept"],
+  "dlg.bulkacceptask": [
+    "Deze {n} overeenkomst(en) aanvaarden in naam van de sponsor? Doe dit enkel als de sponsors op een andere manier akkoord gaven (per mail, telefoon of op papier). Elke aanvaarding wordt geregistreerd als aanvaard door u, namens de sponsor.",
+    "Accept these {n} agreement(s) on the sponsor's behalf? Only do this when the sponsors agreed some other way (by email, phone or on paper). Each is recorded as accepted by you, on the sponsor's behalf.",
+  ],
+  "dlg.bulkskipaccept": [
+    "{n} geselecteerde overeenkomst(en) blijven ongewijzigd: ze zijn al aanvaard, of hun voordelen wachten nog op goedkeuring.",
+    "{n} selected agreement(s) stay as they are: they are already accepted, or their benefits still wait for approval.",
+  ],
+  "dlg.bulknothingaccept": [
+    "Geen van de geselecteerde overeenkomsten kan aanvaard worden: ze zijn al aanvaard, of hun voordelen wachten nog op goedkeuring.",
+    "None of the selected agreements can be accepted: they are already accepted, or their benefits still wait for approval.",
+  ],
+  "dlg.bulkresetask": [
+    "De sponsors van deze {n} overeenkomst(en) opnieuw laten aanvaarden? De huidige aanvaardingen worden gewist.",
+    "Ask the sponsors of these {n} agreement(s) to accept again? The current acceptances are cleared.",
+  ],
+  "dlg.bulkskipreset": [
+    "{n} geselecteerde overeenkomst(en) zijn nog niet aanvaard en blijven ongewijzigd.",
+    "{n} selected agreement(s) are not accepted yet and stay as they are.",
+  ],
+  "dlg.bulknothingreset": [
+    "Geen van de geselecteerde overeenkomsten is aanvaard.",
+    "None of the selected agreements is accepted.",
+  ],
+  "dlg.bulkfailed": [
+    "{done} gelukt, {failed} mislukt:\n\n{list}",
+    "{done} done, {failed} failed:\n\n{list}",
+  ],
+  "dlg.bulkfailedtitle": ["Sommige overeenkomsten zijn niet gewijzigd", "Some agreements were not changed"],
   "dlg.approvetitle": ["Voordelen goedkeuren", "Approve the benefits"],
   "dlg.approvebyhand": ["Volgt geen formule; deze voordelen zijn met de hand ingevuld:", "Follows no formula; these benefits were filled in by hand:"],
   "dlg.approvecustomtitle": ["Overeenkomst op maat goedkeuren", "Approve the custom agreement"],

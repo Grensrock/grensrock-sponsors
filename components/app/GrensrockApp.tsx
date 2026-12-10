@@ -1878,14 +1878,13 @@ export default function GrensrockApp() {
 
   /* ----- overview stats ----- */
   const pendingRequests = deals.filter((d) => d.requestedAt && !d.confirmedAt);
-  const toApprove = deals.filter(awaitsApproval);
   /* A team member only hears about the agreements of sponsors they are
      responsible for; an admin sees them all. */
+  const isOwnDeal = (d: Deal) =>
+    admin || (!!userId && sponsors.find((s) => s.id === d.sponsorId)?.responsibleId === userId);
+  const toApprove = deals.filter((d) => awaitsApproval(d) && isOwnDeal(d));
   const awaitingAcceptance = deals.filter(
-    (d) =>
-      !isAccepted(d) &&
-      editions.find((e) => e.id === d.editionId)?.active &&
-      (admin || (!!userId && sponsors.find((s) => s.id === d.sponsorId)?.responsibleId === userId)),
+    (d) => !isAccepted(d) && editions.find((e) => e.id === d.editionId)?.active && isOwnDeal(d),
   );
   const overviewEdition = activeEditions[0] || sortedEditions[0];
   const ovDeals = overviewEdition ? deals.filter((d) => d.editionId === overviewEdition.id) : [];
@@ -2198,7 +2197,7 @@ export default function GrensrockApp() {
                     </button>
                   </div>
                 )}
-                {admin && toApprove.length > 0 && (
+                {toApprove.length > 0 && (
                   <div className="gr-setupbar">
                     {toApprove.length} {toApprove.length > 1 ? t("ov.toapproven") : t("ov.toapprove1")}
                     <button
@@ -2207,7 +2206,8 @@ export default function GrensrockApp() {
                         setTab("agreements");
                         setAgQuery("");
                         setAgEdition("");
-                        setAgResponsible("");
+                        // toApprove only counts a team member's own sponsors, so match it
+                        setAgResponsible(admin ? "" : "me");
                         setAgSettle("");
                         setAgStatus("toapprove");
                       }}

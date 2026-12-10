@@ -1,6 +1,6 @@
 import { benefitChanges, changeLines, isCustom } from "@/lib/benefits";
 import { LED_ZONES, SETTLEMENTS, label } from "@/lib/constants";
-import { contactName, primaryContact } from "@/lib/contacts";
+import { greetingName, primaryContact } from "@/lib/contacts";
 import { renderEmailHtml } from "@/lib/email/layout";
 import { dealTotalCost, eur, eurExcl, foodDrinkExtra, invoiceAmount, refRequiredFor } from "@/lib/money";
 import { normFolder, normLed } from "@/lib/normalize";
@@ -23,7 +23,7 @@ export function buildInvitation(
   const lang: Language = c.language || "nl";
   const B = (nl: string, fr: string, en: string) => ({ nl, fr, en })[lang];
   return B(
-    `Beste ${contactName(c) || sponsor.companyName},
+    `Beste ${greetingName(c) || sponsor.companyName},
 
 Via onze sponsortool kan u de gegevens van ${sponsor.companyName} voor Grensrock zelf nakijken en aanpassen, en uw logo opladen (voor de folder, ledboarding, website, ...).
 
@@ -35,7 +35,7 @@ Geen e-mail gekregen, of is de link verlopen? Kies dan "Wachtwoord vergeten of n
 
 Alvast bedankt!
 ${responsible || "Het Grensrock-team"}`,
-    `Cher/Chère ${contactName(c) || sponsor.companyName},
+    `Cher/Chère ${greetingName(c) || sponsor.companyName},
 
 Via notre outil sponsors, vous pouvez vérifier et modifier vous-même les données de ${sponsor.companyName} pour Grensrock, et télécharger votre logo (pour le dépliant, le ledboarding, le site web, ...).
 
@@ -47,7 +47,7 @@ Pas reçu d'e-mail, ou le lien a expiré ? Choisissez alors « Mot de passe oubl
 
 Merci d'avance !
 ${responsible || "L'équipe Grensrock"}`,
-    `Dear ${contactName(c) || sponsor.companyName},
+    `Dear ${greetingName(c) || sponsor.companyName},
 
 Through our sponsor tool you can review and update ${sponsor.companyName}'s details for Grensrock yourself, and upload your logo (for the folder, LED boarding, website, ...).
 
@@ -81,12 +81,12 @@ export function buildEmail(
   const lang: Language = c.language || "nl";
   const benefits: string[] = [];
   const B = (nl: string, fr: string, en: string) => ({ nl, fr, en })[lang];
-  const names = people.map((x) => contactName(x)).filter(Boolean);
+  const names = people.map((x) => greetingName(x)).filter(Boolean);
   const addressee = names.length
     ? names.length > 1
       ? `${names.slice(0, -1).join(", ")}${B(" en ", " et ", " and ")}${names[names.length - 1]}`
       : names[0]
-    : contactName(c) || sponsor.companyName;
+    : greetingName(c) || sponsor.companyName;
 
   if (Number(deal.vipFriday) > 0)
     benefits.push(
@@ -676,7 +676,7 @@ export function buildPortalPasswordLink(
     { nl: "nl-BE", fr: "fr-BE", en: "en-GB" }[lang],
     { day: "numeric", month: "long", year: "numeric" },
   );
-  const name = contactName(contact);
+  const name = greetingName(contact);
 
   const subject = B(
     "Stel uw wachtwoord in voor het Grensrock-sponsorportaal",
@@ -749,7 +749,7 @@ export function buildPortalSignInLink(
 ) {
   const lang: Language = contact.language || "nl";
   const B = (nl: string, fr: string, en: string) => ({ nl, fr, en })[lang];
-  const name = contactName(contact);
+  const name = greetingName(contact);
 
   const subject = B(
     "Uw aanmeldlink voor het Grensrock-sponsorportaal",

@@ -43,6 +43,7 @@ export default function DealForm({
   onDelete,
   onAddSponsor,
   onOpenDeal,
+  onEmail,
   admin,
   t = (k) => k,
   lang = "nl",
@@ -63,6 +64,8 @@ export default function DealForm({
   /* Creating a sponsor is a round-trip to the database now, so this may be async. */
   onAddSponsor: (s: Sponsor) => Sponsor | Promise<Sponsor>;
   onOpenDeal?: (d: Deal) => void;
+  /** Opens the confirmation mail for this (saved) agreement, to send it — again, if it went out before. */
+  onEmail?: () => void;
   /** An admin's own change to the benefits needs nobody's approval (0026). */
   admin?: boolean;
   t?: TranslateFn;
@@ -75,6 +78,11 @@ export default function DealForm({
     if (!start.editionId && activeEditions.length === 1) start.editionId = activeEditions[0].id;
     return start;
   });
+  /* What the form opened with, to tell whether anything was changed since:
+     the mail is built from the saved agreement, so with unsaved changes it
+     would not say what is on screen. */
+  const [opening] = useState(d);
+  const dirty = JSON.stringify(d) !== JSON.stringify(opening);
   const [newSponsorDraft, setNewSponsorDraft] = useState<Partial<Sponsor> | null>(null); // null | prefill object
   const set = (k: string, val: unknown) => setD((p) => ({ ...p, [k]: val }) as DealFormState);
   const edition = editions.find((e) => e.id === d.editionId);
@@ -485,6 +493,16 @@ export default function DealForm({
             onClick={() => onDelete(d.id!)}
           >
             {t("df.delete")}
+          </button>
+        )}
+        {d.id && onEmail && (
+          <button
+            className="gr-btn-ghost"
+            disabled={dirty}
+            title={dirty ? t("df.savefirst") : undefined}
+            onClick={onEmail}
+          >
+            {initial?.emailSentAt ? t("df.resendmail") : t("df.sendmail")}
           </button>
         )}
         <button className="gr-btn-ghost" onClick={onCancel}>

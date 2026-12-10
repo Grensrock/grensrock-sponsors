@@ -302,6 +302,8 @@ export const TEAM_TEXT: Record<string, [string, string]> = {
   "sd.changed": ["⚠ gewijzigd", "⚠ changed"],
   "sd.accepted": ["✓ aanvaard", "✓ accepted"],
   "sd.email": ["E-mail", "Email"],
+  "sd.resend": ["Opnieuw mailen", "Email again"],
+  "tt.resend": ["De bevestigingsmail opnieuw versturen", "Send the confirmation email again"],
   "tt.opensponsor": ["Naar deze sponsor", "Go to this sponsor"],
   "sd.clicktoedit": ["Klik om deze overeenkomst te bekijken of te bewerken", "Click to view or edit this agreement"],
   "sd.contactcount": ["contactperso(o)n(en) — klik om te bewerken", "contact person(s) — click to edit"],
@@ -407,6 +409,9 @@ export const TEAM_TEXT: Record<string, [string, string]> = {
   "po.unavail": ["Deze sponsorpagina is niet meer beschikbaar.", "This sponsor page is no longer available."],
   "po.backstart": ["Terug naar start", "Back to start"],
   "df.save": ["Overeenkomst opslaan", "Save agreement"],
+  "df.sendmail": ["Bevestigingsmail versturen", "Send confirmation email"],
+  "df.resendmail": ["Bevestigingsmail opnieuw versturen", "Send confirmation email again"],
+  "df.savefirst": ["Sla uw wijzigingen eerst op: de mail volgt de opgeslagen overeenkomst.", "Save your changes first: the email follows the saved agreement."],
   "df.delete": ["Overeenkomst verwijderen", "Delete agreement"],
   "df.sponsor": ["Sponsor *", "Sponsor *"],
   "df.edition": ["Editie (enkel actieve) *", "Edition (active only) *"],
@@ -921,6 +926,10 @@ export const TEAM_TEXT: Record<string, [string, string]> = {
   "em.holdintro": [
     "De voordelen wijken af van de formule, dus een admin moet deze overeenkomst eerst goedkeuren. Zet de mail nu klaar: ze vertrekt naar de sponsor, met de verantwoordelijke in cc, zodra een admin goedkeurt.",
     "The benefits differ from the formula, so an admin has to approve this agreement first. Prepare the mail now: it goes to the sponsor, with the responsible in cc, as soon as an admin approves.",
+  ],
+  "em.alreadysent": [
+    "Deze bevestiging werd al verstuurd op {when}. Opnieuw versturen mailt de gekozen contactpersonen nog eens, elk met hun eigen persoonlijke link.",
+    "This confirmation was already sent on {when}. Sending it again mails the chosen contacts once more, each with their own personal link.",
   ],
   "em.alreadyheld": ["{by} zette op {when} al een mail klaar; dit is ze. Opnieuw klaarzetten vervangt ze.", "{by} already prepared a mail on {when}; this is it. Preparing it again replaces it."],
   "em.adminapproves": [

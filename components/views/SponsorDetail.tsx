@@ -565,8 +565,9 @@ export default function SponsorDetail({
                               e.stopPropagation();
                               onEmail(d);
                             }}
+                            title={d.emailSentAt ? t("tt.resend") : undefined}
                           >
-                            {t("sd.email")}
+                            {d.emailSentAt ? t("sd.resend") : t("sd.email")}
                           </button>
                         )}
                         {canDelete && (

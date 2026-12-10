@@ -3465,6 +3465,7 @@ export default function GrensrockApp() {
                           <th>{t("ag.settlement")}</th>
                           <th>{t("c.accepted")}</th>
                           <th>{t("th.invoice")}</th>
+                          <th>{t("c.email")}</th>
                           <th>{t("sp.responsible")}</th>
                         </tr>
                       </thead>
@@ -3584,6 +3585,28 @@ export default function GrensrockApp() {
                                 <Tag tone="green">{d.invoiceNumber || t("sd.created")}</Tag>
                               ) : (
                                 <Tag tone="amber">{t("sd.pending")}</Tag>
+                              )}
+                            </td>
+                            <td>
+                              {awaitsApproval(d) && d.pendingMail ? (
+                                <Tag tone="amber">{t("ba.held")}</Tag>
+                              ) : d.emailSentAt ? (
+                                <Tag tone="green">{t("sd.sent")}</Tag>
+                              ) : (
+                                <Tag>{t("sd.notsent")}</Tag>
+                              )}
+                              {canManage(sponsor) && (
+                                <button
+                                  className="gr-mini"
+                                  style={{ marginLeft: 6 }}
+                                  title={d.emailSentAt ? t("tt.resend") : undefined}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setModal({ type: "email", payload: d });
+                                  }}
+                                >
+                                  {d.emailSentAt ? t("sd.resend") : t("sd.email")}
+                                </button>
                               )}
                             </td>
                             <td>{responsibleName(sponsor, users) || "—"}</td>
@@ -4532,6 +4555,10 @@ export default function GrensrockApp() {
             onCancel={() => setModal(null)}
             onAddSponsor={addSponsorInline}
             onOpenDeal={(d) => setModal({ type: "deal", payload: d })}
+            onEmail={() => {
+              const saved = deals.find((x) => x.id === modal.payload?.id);
+              if (saved) setModal({ type: "email", payload: saved });
+            }}
             vatCfg={data.settings?.vatLookup || defaultVatLookup}
             t={t}
             lang={uiLang}

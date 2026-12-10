@@ -205,6 +205,9 @@ export default function GrensrockApp() {
   const [agResponsible, setAgResponsible] = useState("");
   const [agStatus, setAgStatus] = useState("");
   const [agSettle, setAgSettle] = useState("");
+  /* Admin only: agreements ticked in the list for a bulk change of their acceptance. */
+  const [agSel, setAgSel] = useState<string[]>([]);
+  const [agBusy, setAgBusy] = useState(false);
   const [adminSub, setAdminSub] = useState("editions");
   const [dialog, setDialog] = useState<DialogSpec | null>(null);
   /* ----- "view as user" -----
@@ -750,6 +753,89 @@ export default function GrensrockApp() {
       },
       { title: t("dlg.teamaccepttitle"), confirmLabel: t("dlg.teamaccept"), danger: false },
     );
+
+  /* The names of a bulk selection, as the sponsor bulk delete lists them:
+     "accept 3 agreements" is easy to agree to when you have lost track of
+     which 3 are ticked. */
+  const dealNames = (list: Deal[]) => {
+    const name = (d: Deal) =>
+      `  • ${sponsors.find((s) => s.id === d.sponsorId)?.companyName || "?"} — ${
+        editions.find((e) => e.id === d.editionId)?.name || "?"
+      }`;
+    return (
+      list.slice(0, 8).map(name).join("\n") + (list.length > 8 ? t("dlg.andmore", { n: list.length - 8 }) : "")
+    );
+  };
+
+  /* Runs one change per agreement, one after the other, then reloads the ones
+     it touched so the list shows what the database now holds — also when
+     some of them failed. */
+  const bulkAcceptance = async (list: Deal[], change: (d: Deal) => Promise<unknown>) => {
+    setAgBusy(true);
+    const failed: string[] = [];
+    const done: string[] = [];
+    for (const d of list) {
+      try {
+        await change(d);
+        done.push(d.id);
+      } catch (e) {
+        failed.push(`${sponsors.find((s) => s.id === d.sponsorId)?.companyName || "?"} — ${errText(e)}`);
+      }
+    }
+    const fresh = (await Promise.all(done.map((id) => dealsApi.getDeal(id).catch(() => null)))).filter(
+      (x): x is Deal => !!x,
+    );
+    setData((prev) => ({
+      ...prev,
+      deals: prev.deals.map((x) => fresh.find((f) => f.id === x.id) || x),
+    }));
+    setAgSel((prev) => prev.filter((id) => !done.includes(id)));
+    setAgBusy(false);
+    if (failed.length) {
+      failWith(
+        new Error(t("dlg.bulkfailed", { done: done.length, failed: failed.length, list: failed.join("\n") })),
+        t("dlg.bulkfailedtitle"),
+      );
+    } else {
+      setSaveErr(false);
+    }
+  };
+
+  /* Admin only. Goes through the same RPC as the single "Accept…" button, so
+     each acceptance is flagged byTeam, in the admin's name, with the terms
+     frozen. Agreements that are already accepted, or whose benefits still
+     wait for approval (the RPC refuses those), are left out and said so. */
+  const acceptDealsForSponsors = (list: Deal[]) => {
+    const todo = list.filter((d) => !isAccepted(d) && !awaitsApproval(d));
+    const skipped = list.length - todo.length;
+    if (todo.length === 0) {
+      notify(t("dlg.bulknothingaccept"), t("dlg.teamaccepttitle"));
+      return;
+    }
+    ask(
+      `${t("dlg.bulkacceptask", { n: todo.length })}\n\n${dealNames(todo)}` +
+        (skipped ? `\n\n${t("dlg.bulkskipaccept", { n: skipped })}` : ""),
+      () => bulkAcceptance(todo, (d) => dealsApi.teamAcceptDeal(d.id)),
+      { title: t("dlg.teamaccepttitle"), confirmLabel: `${t("dlg.teamaccept")} (${todo.length})`, danger: false },
+    );
+  };
+
+  /* Admin only: clears the acceptance so the sponsor is asked to accept again,
+     as the single "ask again" does. Only touches accepted agreements. */
+  const resetDealsAcceptance = (list: Deal[]) => {
+    const todo = list.filter((d) => isAccepted(d));
+    const skipped = list.length - todo.length;
+    if (todo.length === 0) {
+      notify(t("dlg.bulknothingreset"), t("dlg.resetaccepttitle"));
+      return;
+    }
+    ask(
+      `${t("dlg.bulkresetask", { n: todo.length })}\n\n${dealNames(todo)}` +
+        (skipped ? `\n\n${t("dlg.bulkskipreset", { n: skipped })}` : ""),
+      () => bulkAcceptance(todo, (d) => dealsApi.updateDeal(d.id, { acceptance: null })),
+      { title: t("dlg.resetaccepttitle"), confirmLabel: `${t("dlg.reset")} (${todo.length})` },
+    );
+  };
 
   const refreshDeal = async (dealId: string) => {
     const fresh = await dealsApi.getDeal(dealId);
@@ -3283,6 +3369,11 @@ export default function GrensrockApp() {
                   (a.sponsor?.companyName || "").localeCompare(b.sponsor?.companyName || ""),
               );
 
+            /* Like the sponsor list: the selection only counts for rows the
+               filters show, so nothing off-screen is changed unseen. */
+            const agSelected = admin ? rows.filter((r) => agSel.includes(r.deal.id)).map((r) => r.deal) : [];
+            const allAgShown = rows.length > 0 && agSelected.length === rows.length;
+
             const totalCost = rows.reduce((s, r) => s + dealTotalCost(r.deal), 0);
             const toInvoice = rows.reduce((s, r) => s + (r.deal.invoiceCreated ? 0 : invoiceAmount(r.deal)), 0);
 
@@ -3449,6 +3540,31 @@ export default function GrensrockApp() {
                   </div>
                 </div>
 
+                {agSelected.length > 0 && (
+                  <div className="gr-toolbar">
+                    <div className="gr-detail-btns">
+                      <span className="gr-muted">
+                        {agSelected.length} {t("sp.selected")}
+                      </span>
+                      <button className="gr-mini" onClick={() => setAgSel([])}>
+                        {t("common.clear")}
+                      </button>
+                    </div>
+                    <div className="gr-detail-btns">
+                      <button
+                        className="gr-btn-ghost gr-danger"
+                        disabled={agBusy}
+                        onClick={() => resetDealsAcceptance(agSelected)}
+                      >
+                        {agBusy ? "…" : t("ag.resetsel")}
+                      </button>
+                      <button className="gr-btn" disabled={agBusy} onClick={() => acceptDealsForSponsors(agSelected)}>
+                        {agBusy ? "…" : t("ag.acceptsel")}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {rows.length === 0 ? (
                   <p className="gr-empty">{deals.length === 0 ? t("ag.none") : t("ag.nomatch")}</p>
                 ) : (
@@ -3458,6 +3574,19 @@ export default function GrensrockApp() {
                         <tr>
                           {/* Company first: on a phone the first column is the one that
                               stays put while the rest scrolls, and it should name the row. */}
+                          {admin && (
+                            <th style={{ width: 28 }} onClick={(e) => e.stopPropagation()}>
+                              <input
+                                type="checkbox"
+                                aria-label={t("sp.selectall")}
+                                checked={allAgShown}
+                                ref={(el) => {
+                                  if (el) el.indeterminate = agSelected.length > 0 && !allAgShown;
+                                }}
+                                onChange={(e) => setAgSel(e.target.checked ? rows.map((r) => r.deal.id) : [])}
+                              />
+                            </th>
+                          )}
                           <th>{t("sp.company")}</th>
                           <th>{t("c.edition")}</th>
                           <th>{t("c.formula")}</th>
@@ -3479,6 +3608,20 @@ export default function GrensrockApp() {
                             title={canManage(sponsor) ? t("sd.clicktoedit") : undefined}
                             onClick={() => canManage(sponsor) && setModal({ type: "deal", payload: d })}
                           >
+                            {admin && (
+                              <td onClick={(e) => e.stopPropagation()}>
+                                <input
+                                  type="checkbox"
+                                  aria-label={t("ag.select")}
+                                  checked={agSel.includes(d.id)}
+                                  onChange={(e) =>
+                                    setAgSel((prev) =>
+                                      e.target.checked ? [...prev, d.id] : prev.filter((id) => id !== d.id),
+                                    )
+                                  }
+                                />
+                              </td>
+                            )}
                             <td>
                               {/* The row opens the agreement; the name is the way to the sponsor. */}
                               {sponsor ? (

@@ -226,6 +226,13 @@ export default function EmailModal({
               )}
             </p>
           )}
+          {/* Sending again is allowed — a lost mail, a new contact, a sponsor who
+              asks for it — but the team should know it is a second mail. */}
+          {!waiting && deal.emailSentAt && (
+            <p className="gr-blockbanner" style={{ background: "#E7F4EC", color: "var(--green)" }}>
+              {t("em.alreadysent", { when: fmtDateTime(deal.emailSentAt) })}
+            </p>
+          )}
           {all.length === 0 && <p className="gr-blockbanner">{t("em.nocontactsyet")}</p>}
 
           {all.length > 0 && (

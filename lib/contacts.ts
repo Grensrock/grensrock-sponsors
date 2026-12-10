@@ -11,6 +11,12 @@ export const canLogIn = (c?: Contact | null) => !!c?.email && !!c.portalAccess;
 export const contactName = (c?: Partial<Contact> | null) =>
   [c?.firstName, c?.lastName].filter(Boolean).join(" ").trim();
 
+/* How emails to a sponsor address the contact: first name only. Contacts
+   without a first name (e.g. migrated from the old single contactName
+   field, which landed in lastName) fall back to whatever name we have. */
+export const greetingName = (c?: Partial<Contact> | null) =>
+  (c?.firstName || "").trim() || contactName(c);
+
 export const sponsorContacts = (s?: SponsorLike): Contact[] => (Array.isArray(s?.contacts) ? s.contacts : []);
 
 export const primaryContact = (s?: SponsorLike): Contact | null =>

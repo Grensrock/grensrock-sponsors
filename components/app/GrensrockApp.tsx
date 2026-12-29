@@ -17,6 +17,7 @@ import ExampleImagesManager from "@/components/modals/ExampleImagesManager";
 import ImportModal, { type SponsorImportRow } from "@/components/modals/ImportModal";
 import NewContactModal from "@/components/modals/NewContactModal";
 import SponsorFormModal from "@/components/modals/SponsorFormModal";
+import SponsorMailModal from "@/components/modals/SponsorMailModal";
 import ConfirmDialog, { type DialogSpec } from "@/components/ui/ConfirmDialog";
 import { MailLink, PhoneLink } from "@/components/ui/ContactLink";
 import Modal from "@/components/ui/Modal";
@@ -133,7 +134,9 @@ type ModalState =
   | { type: "decline"; payload: { sponsorId: string } }
   /* The PDF for a sponsor to fill in; neither id lets one be picked, sponsorIds
      makes one for each sponsor ticked in the list. */
-  | { type: "sponsorForm"; payload: { sponsorId?: string; sponsorIds?: string[] } };
+  | { type: "sponsorForm"; payload: { sponsorId?: string; sponsorIds?: string[] } }
+  /* One mail to write to every sponsor ticked in the list. */
+  | { type: "sponsorMail"; payload: { sponsorIds: string[] } };
 
 type ViewMode =
   | { view: "landing" }
@@ -2413,7 +2416,8 @@ export default function GrensrockApp() {
               </span>
             </div>
             {/* Selecting is there for the PDF forms, which the whole team may
-                make, and for the bulk delete, which is an admin's. */}
+                make, for a mail, which goes to the sponsors someone may change,
+                and for the bulk delete, which is an admin's. */}
             {spSelected.length > 0 && (
               <div className="gr-toolbar">
                 <div className="gr-detail-btns">
@@ -2425,6 +2429,12 @@ export default function GrensrockApp() {
                   </button>
                 </div>
                 <div className="gr-detail-btns">
+                  <button
+                    className="gr-btn-ghost"
+                    onClick={() => setModal({ type: "sponsorMail", payload: { sponsorIds: spSelected } })}
+                  >
+                    {`${t("sm.button")} (${spSelected.length})`}
+                  </button>
                   <button
                     className="gr-btn-ghost"
                     onClick={() => setModal({ type: "sponsorForm", payload: { sponsorIds: spSelected } })}
@@ -4739,6 +4749,23 @@ export default function GrensrockApp() {
           onClose={() => setModal(null)}
         />
       )}
+      {modal?.type === "sponsorMail" &&
+        (() => {
+          const chosen = modal.payload.sponsorIds
+            .map((id) => sponsors.find((s) => s.id === id))
+            .filter((s): s is Sponsor => !!s);
+          return (
+            <SponsorMailModal
+              sponsors={chosen.filter(canManage)}
+              notMine={chosen.filter((s) => !canManage(s))}
+              users={users}
+              ask={ask}
+              t={t}
+              uiLang={uiLang}
+              onClose={() => setModal(null)}
+            />
+          );
+        })()}
       {modal?.type === "email" &&
         (() => {
           const d = deals.find((x) => x.id === modal.payload.id) || modal.payload;

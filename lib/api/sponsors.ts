@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase/client";
 import { orEmpty, orNull, unwrap, type Row } from "@/lib/api/util";
+import type { SponsorMailDraft } from "@/lib/email/sponsor-mail";
 import type { EntityType, Sponsor } from "@/types";
 
 /* ============================================================
@@ -116,4 +117,26 @@ export async function portalUpdateSponsorInfo(patch: Partial<Sponsor>): Promise<
 
   const { error } = await supabase.rpc("update_sponsor_info", { patch: p });
   if (error) throw new Error(error.message);
+}
+
+/* ----- a mail to the sponsors ticked in the list ----- */
+
+/** The next contact would fail on the same thing: signed out, or no mail set up. */
+export class MailBlockedError extends Error {}
+
+/**
+ * Sends one contact person their copy of a mail written to several sponsors.
+ * Only their id travels beside the text: the route reads the address, and
+ * everything it fills in, from the rows. Throws when the mail did not go out.
+ */
+export async function sendSponsorMail(contactId: string, draft: SponsorMailDraft): Promise<void> {
+  const res = await fetch("/api/sponsors/send-mail", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ contactId, ...draft }),
+  });
+  if (res.ok) return;
+  const data = await res.json().catch(() => ({}));
+  const message = data?.error || "Could not send the email.";
+  throw res.status === 401 || res.status === 503 ? new MailBlockedError(message) : new Error(message);
 }

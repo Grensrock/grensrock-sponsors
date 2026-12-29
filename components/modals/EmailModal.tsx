@@ -3,6 +3,7 @@
 import { useState, useSyncExternalStore } from "react";
 import EmailInput from "@/components/ui/EmailInput";
 import Field from "@/components/ui/Field";
+import MailPreview from "@/components/ui/MailPreview";
 import Modal from "@/components/ui/Modal";
 import Tag from "@/components/ui/Tag";
 import { fmtDateTime } from "@/lib/acceptance";
@@ -374,34 +375,6 @@ export default function EmailModal({
         </>
       )}
     </Modal>
-  );
-}
-
-/* ---------- the mail as the sponsor sees it ----------
-   In a frame, so the mail's own styles neither leak into the app nor pick
-   up the app's. Sandboxed without scripts — there are none — and grown to
-   the mail's height rather than scrolling inside a modal that scrolls. The
-   frame has to share the page's origin for its height to be readable; with
-   no scripts allowed in it, that gives the mail nothing. Its links open
-   nothing: in the preview the accept link is the bare one, without a token. */
-function MailPreview({ html, title }: { html: string; title: string }) {
-  const [height, setHeight] = useState(520);
-  const measure = (frame: HTMLIFrameElement) => {
-    const doc = frame.contentDocument;
-    if (!doc) return;
-    setHeight(doc.documentElement.scrollHeight);
-    /* The web fonts arrive after the first layout and change line breaks. */
-    doc.fonts?.ready.then(() => setHeight(doc.documentElement.scrollHeight));
-  };
-  return (
-    <iframe
-      className="gr-mailpreview"
-      title={title}
-      srcDoc={html}
-      sandbox="allow-same-origin"
-      style={{ height }}
-      onLoad={(e) => measure(e.currentTarget)}
-    />
   );
 }
 

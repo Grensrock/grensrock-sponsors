@@ -502,6 +502,16 @@ const TEAM_FAQ: TeamSection[] = [
       },
       {
         q: {
+          nl: "Hoe stuur ik een mail naar meerdere sponsors?",
+          en: "How do I email several sponsors at once?",
+        },
+        a: {
+          nl: "1. Vink de sponsors aan in de lijst in **Sponsors** en klik **E-mail versturen**.\n2. Kijk na wie de mail krijgt. De contactpersonen voor algemene informatie staan al aangevinkt.\n3. Schrijf het onderwerp en het bericht. Ernaast zie je de mail zoals de sponsor hem krijgt; bij **Voorbeeld voor** kies je voor wie.\n4. Klik **Versturen**.\n\nMet de knoppen bij **Persoonlijke velden** zet je bijvoorbeeld {FIRSTNAME}, {LASTNAME} of {COMPANY} in de tekst. Dat wordt voor elke contactpersoon ingevuld. Kennen we het niet van iemand, dan valt het weg uit de tekst en zie je vooraf bij wie.\n\nElke contactpersoon krijgt een eigen mail en ziet de anderen niet. Antwoorden komen toe in de sponsormailbox. Mislukt een mail, dan zie je bij wie, en gaat opnieuw versturen enkel naar wie hem nog niet kreeg.\n\nAls gebruiker mail je enkel de sponsors waarvoor jij de verantwoordelijke bent.",
+          en: "1. Tick the sponsors in the list in **Sponsors** and click **Send email**.\n2. Check who gets it. The contact persons for general information are ticked already.\n3. Write the subject and the message. Beside it you see the email as the sponsor gets it; **Preview for** picks for whom.\n4. Click **Send**.\n\nThe buttons under **Personal fields** put for example {FIRSTNAME}, {LASTNAME} or {COMPANY} in the text. That is filled in for each contact person. If we don't have it for someone, it is left out of the text and you see beforehand for whom.\n\nEach contact person gets an email of their own and doesn't see the others. Replies arrive in the sponsor mailbox. If an email fails you see for whom, and sending again only reaches those who haven't had it yet.\n\nAs a user you can only email the sponsors you are the responsible for.",
+        },
+      },
+      {
+        q: {
           nl: "Hoe zet ik een contactpersoon in mijn telefoon?",
           en: "How do I add a contact person to my phone?",
         },

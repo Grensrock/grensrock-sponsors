@@ -39,7 +39,8 @@ export default function Modal({
   title: ReactNode;
   onClose: () => void;
   children: ReactNode;
-  wide?: boolean;
+  /** "extra" makes room for two columns: a form beside its preview. */
+  wide?: boolean | "extra";
   lang?: Language;
   /** For a form: a click beside the modal asks first instead of closing it, so
       a stray click doesn't throw away what was typed. ✕ and the form's own
@@ -65,7 +66,7 @@ export default function Modal({
           else onClose();
         }}
       >
-        <div className={"gr-modal" + (wide ? " gr-modal-wide" : "")}>
+        <div className={"gr-modal" + (wide === "extra" ? " gr-modal-xwide" : wide ? " gr-modal-wide" : "")}>
           <div className="gr-modal-head">
             <h3>{title}</h3>
             <button className="gr-x" onClick={onClose} aria-label={CLOSE[lang]}>

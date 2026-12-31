@@ -14,17 +14,18 @@ import { useEffect, useRef, useState } from "react";
    The frame loads once. After that only the mail's body is swapped, since
    the mail changes with every letter typed beside it and a new srcDoc would
    blank the frame and fetch its fonts again each time. */
-export default function MailPreview({ html, title }: { html: string; title: string }) {
+export default function MailPreview({ html, title, plain }: { html: string; title: string; plain?: boolean }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const loaded = useRef(false);
   const [first] = useState(html);
 
-  /* The body's height, not the document's: that one is never less than the
-     frame's own, so the frame would only ever grow. */
+  /* The height the page takes up, not its scrollHeight: that is never less than
+     the frame's own, so the frame would only ever grow. Taken from <html>, which
+     unlike <body> counts the margin around a mail without the design. */
   const fit = () => {
     const el = frame.current;
-    const body = el?.contentDocument?.body;
-    if (el && body) el.style.height = `${Math.ceil(body.getBoundingClientRect().height) + 2}px`;
+    const page = el?.contentDocument?.documentElement;
+    if (el && page) el.style.height = `${Math.ceil(page.getBoundingClientRect().height) + 2}px`;
   };
   const show = () => {
     const doc = frame.current?.contentDocument;
@@ -37,7 +38,7 @@ export default function MailPreview({ html, title }: { html: string; title: stri
   return (
     <iframe
       ref={frame}
-      className="gr-mailpreview"
+      className={"gr-mailpreview" + (plain ? " gr-mailpreview-plain" : "")}
       title={title}
       srcDoc={first}
       sandbox="allow-same-origin"

@@ -85,6 +85,8 @@ export default function SponsorMailModal({
   const recipients = all.filter((r) => picked.includes(r.contact.id) && !sent.includes(r.contact.id));
 
   const [lang, setLang] = useState<Language>(() => commonLang(recipients));
+  /* Without the design it reads as a mail someone typed themselves. */
+  const [plain, setPlain] = useState(false);
   const [subject, setSubject] = useState("");
   /* null while nothing was written yet: the greeting then follows the language. */
   const [written, setWritten] = useState<string | null>(null);
@@ -150,7 +152,8 @@ export default function SponsorMailModal({
     unknown.length === 0;
 
   const shown = recipients.find((r) => r.contact.id === previewId) || recipients[0] || all[0];
-  const mail = shown && buildSponsorMail({ subject, body, language: lang }, valuesFor(shown));
+  const draft = { subject, body, language: lang, plain };
+  const mail = shown && buildSponsorMail(draft, valuesFor(shown));
 
   const send = async () => {
     setFailed([]);
@@ -159,7 +162,7 @@ export default function SponsorMailModal({
     for (const [i, r] of recipients.entries()) {
       setProgress({ done: i, total: recipients.length });
       try {
-        await sendSponsorMail(r.contact.id, { subject, body, language: lang });
+        await sendSponsorMail(r.contact.id, draft);
         setSent((s) => [...s, r.contact.id]);
       } catch (e) {
         missed = true;
@@ -275,15 +278,23 @@ export default function SponsorMailModal({
               </p>
             )}
 
-            <Field label={t("sm.language")}>
-              <select value={lang} onChange={(e) => setLang(e.target.value as Language)}>
-                {(Object.keys(LANGS) as Language[]).map((l) => (
-                  <option key={l} value={l}>
-                    {LANGS[l]}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            <div className="gr-grid2">
+              <Field label={t("sm.language")}>
+                <select value={lang} onChange={(e) => setLang(e.target.value as Language)}>
+                  {(Object.keys(LANGS) as Language[]).map((l) => (
+                    <option key={l} value={l}>
+                      {LANGS[l]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label={t("sm.look")}>
+                <select value={plain ? "plain" : "design"} onChange={(e) => setPlain(e.target.value === "plain")}>
+                  <option value="design">{t("sm.design")}</option>
+                  <option value="plain">{t("sm.plain")}</option>
+                </select>
+              </Field>
+            </div>
             {otherLang.length > 0 && (
               <div className="gr-fieldrow" style={{ margin: "-4px 0 12px" }}>
                 <span className="gr-muted">{t("sm.otherlang", { n: otherLang.length, lang: LANGS[lang] })}</span>
@@ -336,7 +347,7 @@ export default function SponsorMailModal({
                 onChange={(e) => setWritten(e.target.value)}
               />
             </Field>
-            <p className="gr-muted">{t("sm.fieldshint")}</p>
+            <p className="gr-muted">{t("sm.fieldshint")} {t(plain ? "sm.plainhint" : "sm.designhint")}</p>
           </div>
 
           <div>
@@ -354,7 +365,9 @@ export default function SponsorMailModal({
               <br />
               {t("em.subject")}: {mail.subject || t("sm.nosubject")}
             </p>
-            <MailPreview html={mail.html} title={t("sm.previewfor")} />
+            {/* Keyed, so switching loads a fresh frame: only the body is swapped
+                while typing, and the design's styles sit in the head. */}
+            <MailPreview key={plain ? "plain" : "design"} html={mail.html} title={t("sm.previewfor")} plain={plain} />
           </div>
         </fieldset>
       )}

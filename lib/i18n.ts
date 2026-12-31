@@ -998,9 +998,20 @@ export const TEAM_TEXT: Record<string, [string, string]> = {
   "sm.onlylang": ["Enkel {lang}", "Only {lang}"],
   "sm.fields": ["Persoonlijke velden", "Personal fields"],
   "sm.fieldshint": [
-    "Klik op een veld om het in het bericht of het onderwerp te zetten. Het wordt voor elke contactpersoon ingevuld. Een lege regel begint een nieuwe alinea, regels die met - beginnen worden een lijst, en {PORTAL} alleen op een regel wordt een knop.",
-    "Click a field to put it in the message or the subject. It is filled in for each contact person. A blank line starts a new paragraph, lines starting with - become a list, and {PORTAL} alone on a line becomes a button.",
+    "Klik op een veld om het in het bericht of het onderwerp te zetten. Het wordt voor elke contactpersoon ingevuld.",
+    "Click a field to put it in the message or the subject. It is filled in for each contact person.",
   ],
+  "sm.designhint": [
+    "Een lege regel begint een nieuwe alinea, regels die met - beginnen worden een lijst, en {PORTAL} alleen op een regel wordt een knop.",
+    "A blank line starts a new paragraph, lines starting with - become a list, and {PORTAL} alone on a line becomes a button.",
+  ],
+  "sm.plainhint": [
+    "Zonder design vertrekt de tekst zoals u hem typt, zonder logo, knoppen of voettekst.",
+    "Without the design the text goes out as you type it, with no logo, buttons or footer.",
+  ],
+  "sm.look": ["Opmaak", "Look"],
+  "sm.design": ["Met Grensrock-design", "With Grensrock design"],
+  "sm.plain": ["Zonder design (persoonlijk)", "No design (personal)"],
   "sm.field.FIRSTNAME": ["Voornaam van de contactpersoon", "First name of the contact person"],
   "sm.field.LASTNAME": ["Achternaam van de contactpersoon", "Last name of the contact person"],
   "sm.field.EMAIL": ["E-mailadres van de contactpersoon", "Email address of the contact person"],

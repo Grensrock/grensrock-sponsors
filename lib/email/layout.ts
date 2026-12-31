@@ -65,7 +65,8 @@ const isPair = (line: string) => {
    stop or a closing bracket after a link is the sentence's, not the link's.
    French spaces off its : ; ! ? and « », and a narrow column would otherwise
    wrap them onto a line of their own. */
-function inline(text: string) {
+const LINK = ` style="color:${PINK_DEEP};text-decoration:underline;"`;
+function inline(text: string, linkStyle = LINK) {
   text = text.replace(/ ([:;!?»])/g, "\u00a0$1").replace(/« /g, "«\u00a0");
   let out = "";
   let last = 0;
@@ -73,7 +74,7 @@ function inline(text: string) {
     const url = m[0].replace(/[.,;:!?)]+$/, "");
     const at = m.index ?? 0;
     out += esc(text.slice(last, at));
-    out += `<a href="${esc(url)}" target="_blank" style="color:${PINK_DEEP};text-decoration:underline;">${esc(url)}</a>`;
+    out += `<a href="${esc(url)}" target="_blank"${linkStyle}>${esc(url)}</a>`;
     last = at + url.length;
   }
   return out + esc(text.slice(last));
@@ -166,10 +167,10 @@ function block(lines: string[], buttons: Record<string, string>) {
   return out;
 }
 
-const WORDS: Record<Language, { portal: string; reply: string }> = {
-  nl: { portal: "Sponsorportaal", reply: "Vragen? Beantwoord gewoon deze e-mail." },
-  fr: { portal: "Portail sponsors", reply: "Des questions ? Répondez simplement à cet e-mail." },
-  en: { portal: "Sponsor portal", reply: "Questions? Just reply to this email." },
+const REPLY: Record<Language, string> = {
+  nl: "Vragen? Beantwoord gewoon deze e-mail.",
+  fr: "Des questions ? Répondez simplement à cet e-mail.",
+  en: "Questions? Just reply to this email.",
 };
 
 export interface EmailLayout {
@@ -178,8 +179,8 @@ export interface EmailLayout {
   lang: Language;
   /** The big line above the message. */
   heading: string;
-  /** The small line under the logo. Defaults to the sponsor portal's name;
-      a mail to the team names the team app instead. */
+  /** A small line under the logo. Only a mail to the team has one, naming the
+      team app; a sponsor sees just the logo. */
   kicker?: string;
   /** Links that become buttons, mapped to the button's words. A link must be
       alone on its line for this; any other stays a link in the text. */
@@ -187,7 +188,6 @@ export interface EmailLayout {
 }
 
 export function renderEmailHtml({ text, lang, heading: title, kicker, buttons = {} }: EmailLayout) {
-  const words = WORDS[lang] || WORDS.nl;
   const blocks = text
     .replace(/\r\n?/g, "\n")
     .split(/\n[ \t]*\n/)
@@ -195,8 +195,8 @@ export function renderEmailHtml({ text, lang, heading: title, kicker, buttons = 
     .filter((b) => b.length);
 
   /* The inbox shows the start of the mail beside the subject. Without this it
-     would be the header's "GRENS ROCK SPONSORPORTAAL"; the line after the
-     greeting says what the mail is about. */
+     would be the header's "GRENS ROCK"; the line after the greeting says what
+     the mail is about. */
   const preview = (blocks[1] || blocks[0] || [])
     .join(" ")
     .replace(URL_ANY, "")
@@ -230,9 +230,9 @@ export function renderEmailHtml({ text, lang, heading: title, kicker, buttons = 
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${BACKDROP}" style="background:${BACKDROP};">
 <tr><td align="center" style="padding:28px 12px;">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;">
-<tr><td align="center" bgcolor="${STAGE}" class="gr-pad" style="background:${STAGE};padding:30px 36px 24px;border-radius:12px 12px 0 0;">
+<tr><td align="center" bgcolor="${STAGE}" class="gr-pad" style="background:${STAGE};padding:30px 36px ${kicker ? 24 : 30}px;border-radius:12px 12px 0 0;">
 <div style="font-family:${HEAD};font-size:34px;line-height:31px;font-weight:900;color:#FFFFFF;">GRENS<br>ROCK</div>
-<div style="margin-top:12px;font-family:${BODY};font-size:11px;line-height:14px;font-weight:600;letter-spacing:2.5px;text-transform:uppercase;color:${SUB};">${esc(kicker || words.portal)}</div>
+${kicker ? `<div style="margin-top:12px;font-family:${BODY};font-size:11px;line-height:14px;font-weight:600;letter-spacing:2.5px;text-transform:uppercase;color:${SUB};">${esc(kicker)}</div>` : ""}
 </td></tr>
 <tr><td style="font-size:0;line-height:0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>${stripe}</tr></table></td></tr>
 <tr><td bgcolor="#FFFFFF" class="gr-pad" style="background:#FFFFFF;padding:34px 36px 18px;border-radius:0 0 12px 12px;">
@@ -240,12 +240,28 @@ export function renderEmailHtml({ text, lang, heading: title, kicker, buttons = 
 ${blocks.map((b) => block(b, buttons)).join("\n")}
 </td></tr>
 <tr><td align="center" class="gr-pad" style="padding:22px 36px 8px;font-family:${BODY};font-size:12px;line-height:19px;color:${MUT};">
-${esc(words.reply)}<br>
+${esc(REPLY[lang] || REPLY.nl)}<br>
 <a href="https://grensrock.be" target="_blank" style="color:${MUT};text-decoration:underline;">grensrock.be</a>
 </td></tr>
 </table>
 </td></tr>
 </table>
+</body>
+</html>`;
+}
+
+/* The same text with no layout at all, as if someone typed it in their own
+   mail app: no logo, colours, button or footer. It is still HTML rather than
+   only the text part, which some mail apps show in a typewriter font. */
+export function renderPlainEmailHtml(text: string, lang: Language) {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  return `<!doctype html>
+<html lang="${lang}">
+<head><meta charset="utf-8"></head>
+<body>
+<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;">
+${lines.map((l) => inline(l, "")).join("<br>\n")}
+</div>
 </body>
 </html>`;
 }

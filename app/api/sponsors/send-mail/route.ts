@@ -7,7 +7,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { Language } from "@/types";
 
 /* ============================================================
-   POST /api/sponsors/send-mail  { contactId, subject, body, language }
+   POST /api/sponsors/send-mail  { contactId, subject, body, language, plain }
    ============================================================
    Sends one contact person their copy of a mail the team wrote to the
    sponsors ticked in the list, with the fields filled in from their own
@@ -33,6 +33,7 @@ interface Payload {
   subject?: string;
   body?: string;
   language?: string;
+  plain?: boolean;
 }
 
 export async function POST(request: NextRequest) {
@@ -48,6 +49,7 @@ export async function POST(request: NextRequest) {
     subject: String(payload.subject || "").trim(),
     body: String(payload.body || ""),
     language: (payload.language && Object.hasOwn(LANGS, payload.language) ? payload.language : "nl") as Language,
+    plain: payload.plain === true,
   };
 
   if (!contactId) return NextResponse.json({ error: "A contact id is required." }, { status: 400 });

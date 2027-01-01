@@ -1,5 +1,5 @@
 import { formatAddress } from "@/lib/address";
-import { renderEmailHtml } from "@/lib/email/layout";
+import { renderEmailHtml, renderPlainEmailHtml } from "@/lib/email/layout";
 import type { Contact, Language, Sponsor } from "@/types";
 
 /* ============================================================
@@ -31,6 +31,8 @@ export interface SponsorMailDraft {
   body: string;
   /** The language it is written in, for the words the layout adds around it. */
   language: Language;
+  /** Without the Grensrock design, so it reads as a mail someone typed themselves. */
+  plain: boolean;
 }
 
 /** What the message starts from, so a personal greeting is there from the start. */
@@ -110,15 +112,18 @@ const PORTAL_BUTTON: Record<Language, string> = {
   en: "Go to the sponsor portal",
 };
 
-/** The mail as one contact gets it: {PORTAL} alone on its line becomes a button. */
+/** The mail as one contact gets it. In the design, {PORTAL} alone on its line
+    becomes a button; without it, it stays a link. */
 export function buildSponsorMail(draft: SponsorMailDraft, values: MailValues) {
   const subject = fillFields(draft.subject, values).trim();
   const text = fillFields(draft.body, values).trim();
-  const html = renderEmailHtml({
-    text,
-    lang: draft.language,
-    heading: subject,
-    buttons: values.PORTAL ? { [values.PORTAL]: PORTAL_BUTTON[draft.language] } : {},
-  });
+  const html = draft.plain
+    ? renderPlainEmailHtml(text, draft.language)
+    : renderEmailHtml({
+        text,
+        lang: draft.language,
+        heading: subject,
+        buttons: values.PORTAL ? { [values.PORTAL]: PORTAL_BUTTON[draft.language] } : {},
+      });
   return { subject, text, html };
 }

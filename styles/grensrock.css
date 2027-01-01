@@ -475,6 +475,8 @@ svg.gr-picklines { position:absolute; inset:0; width:100%; height:100%; opacity:
    backdrop so its white card reads as one. The height is only the start: the
    frame grows to the mail once it has loaded. */
 .gr-mailpreview { display:block; width:100%; height:520px; border:1px solid var(--line); border-radius:8px; background:#F1EEE8; }
+/* A mail without the design has no backdrop: it is just text on white. */
+.gr-mailpreview-plain { background:#fff; }
 
 /* The plain text the mail is laid out from, swapped in for the preview. */
 .gr-emailedit { font:13px/1.55 'IBM Plex Sans',sans-serif; resize:vertical; min-height:220px; }

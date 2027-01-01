@@ -101,6 +101,8 @@ exposed to the browser.
 | `GOOGLE_SMTP_USER` | Workspace account the app sends mail as, e.g. `wout@grensrock.be`. |
 | `GOOGLE_SMTP_PASSWORD` | A Google **App Password** for that account (not the login password) — [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords), requires 2-Step Verification. |
 | `GOOGLE_SMTP_FROM` | Optional. Overrides the From header. Must be the sending account or an alias it owns, or Gmail rejects the send. Defaults to `Grensrock <sponsors@grensrock.be>`, so replies to a contract reach the sponsor mailbox rather than one person's inbox — set up that address as a send-as alias of `GOOGLE_SMTP_USER`, or override this. |
+| `GOOGLE_MAIL_CLIENT_EMAIL` | Optional. Service account that may send mail as the team member who is signed in. Without it, and the key below, every mail goes out as `GOOGLE_SMTP_FROM`. See [Sending as the team member](#sending-as-the-team-member). |
+| `GOOGLE_MAIL_PRIVATE_KEY` | That service account's private key, the same format as `GOOGLE_DRIVE_PRIVATE_KEY`. It can send as **anyone** at `grensrock.be`: never share it, and keep it out of the repo. |
 | `MAIL_REDIRECT_TO` | Optional. Where mail is diverted to when `VERCEL_ENV` is not `production`. Defaults to `wout@grensrock.be`. See below. |
 | `GOOGLE_DRIVE_CLIENT_EMAIL` | Service account address, e.g. `logos@grensrock-xxxx.iam.gserviceaccount.com`. Add it as a **Content Manager** on the Shared Drive. |
 | `GOOGLE_DRIVE_PRIVATE_KEY` | That service account's private key, the whole PEM. Vercel stores it on one line, so `\n` arrives escaped — the code un-escapes it. |
@@ -115,6 +117,32 @@ exposed to the browser.
 It must be a **Shared Drive**, not a folder in someone's My Drive. A Shared Drive accepts a service account as a member directly; My Drive does not, and would need domain-wide delegation configured in the Admin console.
 
 Without these three variables the app is unaffected — the button reports that the export isn't configured, and nothing else changes.
+
+### Sending as the team member
+
+A mail someone writes in the app (to the sponsors ticked in the list, or the
+confirmation of an agreement) goes out from their own `@grensrock.be` address:
+it sits in their Sent folder and replies reach them. An agreement mail that
+waited for an admin goes out as whoever prepared it. What the app sends by
+itself (sign-in links, portal invitations, notices to the team) keeps coming
+from `sponsors@grensrock.be`.
+
+This takes a one-time set-up by a Workspace **super admin**:
+
+1. Google Cloud console → a project → enable the **Gmail API**.
+2. Create a **service account** in it, separate from the one for the logos, then
+   a **JSON key** for it. `client_email` and `private_key` from that file are the
+   two variables above. Note the account's numeric **client ID** too.
+3. Google Admin console → **Security → Access and data control → API controls →
+   Manage Domain Wide Delegation → Add new**. Enter that client ID, with exactly
+   one scope: `https://www.googleapis.com/auth/gmail.send`. It can take up to
+   24 hours to work.
+4. Put both variables in Vercel, and redeploy. Do it last: once they are there,
+   a mail fails with Google's reason rather than quietly going out as someone else.
+
+The modal shows the address under **Van**. The app only ever sends as the
+address Google confirmed when that person signed in, never as the one in their
+profile, which they can edit themselves.
 
 ### Sending mail
 

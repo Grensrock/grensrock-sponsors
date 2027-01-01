@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAcceptLink } from "@/lib/auth/portal-accept-link";
 import { PORTAL_CONTACT_COLUMNS, toPortalContact } from "@/lib/auth/portal-account";
 import { ACCEPT_PATH } from "@/lib/constants";
+import type { Sender } from "@/lib/email/gmail";
 import { MailNotConfiguredError, mailConfigured, sendMail } from "@/lib/email/send";
 import { renderAgreementHtml } from "@/lib/email-templates";
 import { sameEmail, validateEmail } from "@/lib/email-validate";
@@ -36,6 +37,10 @@ import type { Language } from "@/types";
    separate copy for them. That does mean they receive each contact's
    personal link, which signs in AS that contact: an accepted trade-off,
    since the responsible is the team member who handles this sponsor.
+
+   It goes out as the team member who wrote it (lib/email/gmail.ts). That is
+   usually the responsible, who then has it in their Sent folder and needs
+   no Cc.
    ============================================================ */
 
 export interface AgreementMail {
@@ -72,6 +77,7 @@ export async function deliverAgreement(
   deal: { id: string; sponsor_id: string },
   mail: AgreementMail,
   origin: string,
+  sender: Sender | null,
 ): Promise<Delivery> {
   const { subject, body: text, language } = mail;
   const chosen = await mailableContacts(supabase, deal.sponsor_id, mail.contactIds);
@@ -79,7 +85,7 @@ export async function deliverAgreement(
     return { ok: false, status: 409, error: "None of the selected contacts has a usable email address." };
   }
 
-  if (!mailConfigured()) {
+  if (!sender && !mailConfigured()) {
     return {
       ok: false,
       status: 503,
@@ -101,8 +107,8 @@ export async function deliverAgreement(
   const hasLink = text.includes(bareLink);
 
   /* No responsible, or one without a usable address: no Cc, and nothing to
-     warn about — the sponsor still gets their mail. Nor when they are also
-     one of the contacts, who already get it in To. */
+     warn about — the sponsor still gets their mail. Nor when they already
+     have it: as one of the contacts, or as the one sending it. */
   const { data: sponsorRow } = await admin
     .from("sponsors")
     .select("responsible_id")
@@ -113,7 +119,9 @@ export async function deliverAgreement(
     : { data: null };
   const responsibleEmail = String(responsible?.email || "").trim();
   const cc =
-    validateEmail(responsibleEmail)?.valid && !chosen.some((r) => sameEmail(String(r.email || ""), responsibleEmail))
+    validateEmail(responsibleEmail)?.valid &&
+    !sameEmail(sender?.email, responsibleEmail) &&
+    !chosen.some((r) => sameEmail(String(r.email || ""), responsibleEmail))
       ? responsibleEmail
       : "";
 
@@ -140,13 +148,16 @@ export async function deliverAgreement(
     }
 
     try {
-      await sendMail({
-        to: String(row.email),
-        ...(cc && { cc }),
-        subject,
-        text: personal,
-        html: renderAgreementHtml(personal, subject, language, personalLink),
-      });
+      await sendMail(
+        {
+          to: String(row.email),
+          ...(cc && { cc }),
+          subject,
+          text: personal,
+          html: renderAgreementHtml(personal, subject, language, personalLink),
+        },
+        sender,
+      );
       sentTo.push(String(row.email));
     } catch (ex) {
       if (ex instanceof MailNotConfiguredError) return { ok: false, status: 503, error: ex.message };

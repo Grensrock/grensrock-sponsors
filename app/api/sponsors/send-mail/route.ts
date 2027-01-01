@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { LANGS } from "@/lib/constants";
-import { mailConfigured, sendMail } from "@/lib/email/send";
+import { MailLimitError, senderOf } from "@/lib/email/gmail";
+import { MailNotConfiguredError, mailConfigured, sendMail } from "@/lib/email/send";
 import { buildSponsorMail, mailValues, unknownFields, type SponsorMailDraft } from "@/lib/email/sponsor-mail";
 import { validateEmail } from "@/lib/email-validate";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -11,7 +12,8 @@ import type { Language } from "@/types";
    ============================================================
    Sends one contact person their copy of a mail the team wrote to the
    sponsors ticked in the list, with the fields filled in from their own
-   rows (lib/email/sponsor-mail.ts).
+   rows (lib/email/sponsor-mail.ts). It goes out as whoever is signed in
+   (lib/email/gmail.ts).
 
    One contact per request: the modal goes through them one by one, so a
    mail that fails is reported against that person, the others still go
@@ -90,7 +92,13 @@ export async function POST(request: NextRequest) {
   const to = validateEmail(contact.email);
   if (!to?.valid) return NextResponse.json({ error: "This contact has no usable email address." }, { status: 409 });
 
-  if (!mailConfigured()) {
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("first_name, last_name")
+    .eq("id", user.id)
+    .maybeSingle();
+  const sender = senderOf(user, profile);
+  if (!sender && !mailConfigured()) {
     return NextResponse.json(
       { error: "Sending email isn't configured on the server (GOOGLE_SMTP_USER / GOOGLE_SMTP_PASSWORD)." },
       { status: 503 },
@@ -129,11 +137,13 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    await sendMail({ to: to.formatted, subject, text, html });
+    await sendMail({ to: to.formatted, subject, text, html }, sender);
   } catch (ex) {
+    /* 503: the next contact's would fail as well, so the modal stops there. */
+    const blocked = ex instanceof MailNotConfiguredError || ex instanceof MailLimitError;
     return NextResponse.json(
       { error: ex instanceof Error ? ex.message : "Could not send the email." },
-      { status: 502 },
+      { status: blocked ? 503 : 502 },
     );
   }
   return NextResponse.json({ sent: true });

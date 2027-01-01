@@ -33,7 +33,9 @@ export class MailNotConfiguredError extends Error {}
 export class MailLimitError extends Error {}
 
 const SCOPE = "https://www.googleapis.com/auth/gmail.send";
-const SEND_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send";
+/* The upload address takes the message as it is, up to 35 MB. The plain one wants
+   it encoded inside JSON, which is not meant for a mail with files. */
+const SEND_URL = "https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media";
 
 export interface Sender {
   name: string;
@@ -135,8 +137,8 @@ export async function sendAsMember(sender: Sender, mail: Mail.Options) {
 
   const res = await fetch(SEND_URL, {
     method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ raw: (message as Buffer).toString("base64url") }),
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "message/rfc822" },
+    body: new Uint8Array(message as Buffer),
   });
   if (res.ok) return;
 

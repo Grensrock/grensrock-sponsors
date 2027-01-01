@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase/client";
 import { orEmpty, orNull, unwrap, type Row } from "@/lib/api/util";
+import type { StoredAttachment } from "@/lib/email/attachments";
 import type { SponsorMailDraft } from "@/lib/email/sponsor-mail";
 import type { EntityType, Sponsor } from "@/types";
 
@@ -130,11 +131,15 @@ export class MailBlockedError extends Error {}
  * Only their id travels beside the text: the route reads the address, and
  * everything it fills in, from the rows. Throws when the mail did not go out.
  */
-export async function sendSponsorMail(contactId: string, draft: SponsorMailDraft): Promise<void> {
+export async function sendSponsorMail(
+  contactId: string,
+  draft: SponsorMailDraft,
+  attachments: StoredAttachment[] = [],
+): Promise<void> {
   const res = await fetch("/api/sponsors/send-mail", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ contactId, ...draft }),
+    body: JSON.stringify({ contactId, ...draft, attachments }),
   });
   if (res.ok) return;
   const data = await res.json().catch(() => ({}));

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { LANGS } from "@/lib/constants";
 import { deliverAgreement, mailableContacts } from "@/lib/email/agreement";
+import { senderOf } from "@/lib/email/gmail";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { Language, PendingMail } from "@/types";
 
@@ -10,8 +11,8 @@ import type { Language, PendingMail } from "@/types";
    ============================================================
    Mails the confirmation of an agreement to the sponsor's contact
    person(s) and marks the agreement as sent. Server-side because the
-   Workspace App Password must never reach a browser — same reasoning as
-   the CBE key and the team access mail.
+   keys that send mail must never reach a browser — same reasoning as the
+   CBE key and the team access mail.
 
    Unlike the other mail routes, the text IS taken from the request: the
    team edits the message in the preview before sending, so a route that
@@ -25,6 +26,9 @@ import type { Language, PendingMail } from "@/types";
    A team member's mail is held on the agreement instead, as written, and
    goes out when an admin approves (app/api/deals/approve-benefits). An
    admin sending it is that approval, so theirs goes out straight away.
+
+   Either way it goes out as whoever wrote it, which the database notes on a
+   held one (0031): heldBy is only the name to show.
    ============================================================ */
 
 export const runtime = "nodejs"; // nodemailer opens a TCP connection; not available on edge
@@ -132,7 +136,7 @@ export async function POST(request: NextRequest) {
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  const result = await deliverAgreement(supabase, deal, mail, request.nextUrl.origin);
+  const result = await deliverAgreement(supabase, deal, mail, request.nextUrl.origin, senderOf(user, caller));
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
   return NextResponse.json({ sent: true, sentAt: result.sentAt, to: result.to, cc: result.cc, warnings: result.warnings });
 }

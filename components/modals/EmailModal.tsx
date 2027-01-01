@@ -3,6 +3,7 @@
 import { useState, useSyncExternalStore } from "react";
 import EmailInput from "@/components/ui/EmailInput";
 import Field from "@/components/ui/Field";
+import MailPreview from "@/components/ui/MailPreview";
 import Modal from "@/components/ui/Modal";
 import Tag from "@/components/ui/Tag";
 import { fmtDateTime } from "@/lib/acceptance";
@@ -12,6 +13,7 @@ import { ACCEPT_PATH, LANGS, emptyContact, uid } from "@/lib/constants";
 import { contactName, contactsFor, sponsorContacts } from "@/lib/contacts";
 import { buildEmail, renderAgreementHtml } from "@/lib/email-templates";
 import { emailToStore, sameEmail, validateEmail } from "@/lib/email-validate";
+import { useMailSender } from "@/lib/use-mail-sender";
 import { userName } from "@/lib/users";
 import type { Contact, Deal, Edition, Language, PendingMail, Sponsor, TranslateFn, User } from "@/types";
 
@@ -94,11 +96,14 @@ export default function EmailModal({
   });
   const recipients = all.filter((c) => picked.includes(c.id));
 
+  const sender = useMailSender();
+
   /* Mirrors the route: no Cc without a usable address, nor for someone who is
-     already one of the recipients. */
+     already one of the recipients, or the one sending it. */
   const cc =
     responsible &&
     validateEmail(responsible.email)?.valid &&
+    !sameEmail(sender?.email, responsible.email) &&
     !recipients.some((c) => sameEmail(c.email, responsible.email))
       ? responsible
       : null;
@@ -299,6 +304,7 @@ export default function EmailModal({
               {needInvite.length > 0 && <> {t("em.willinvite")}</>}
             </p>
           )}
+          {recipients.length > 0 && sender && <p className="gr-muted">{t("em.from", { from: sender.from })}</p>}
           {recipients.length > 0 && cc && (
             <p className="gr-muted">{t("em.cc", { name: userName(cc) || cc.email })}</p>
           )}
@@ -374,34 +380,6 @@ export default function EmailModal({
         </>
       )}
     </Modal>
-  );
-}
-
-/* ---------- the mail as the sponsor sees it ----------
-   In a frame, so the mail's own styles neither leak into the app nor pick
-   up the app's. Sandboxed without scripts — there are none — and grown to
-   the mail's height rather than scrolling inside a modal that scrolls. The
-   frame has to share the page's origin for its height to be readable; with
-   no scripts allowed in it, that gives the mail nothing. Its links open
-   nothing: in the preview the accept link is the bare one, without a token. */
-function MailPreview({ html, title }: { html: string; title: string }) {
-  const [height, setHeight] = useState(520);
-  const measure = (frame: HTMLIFrameElement) => {
-    const doc = frame.contentDocument;
-    if (!doc) return;
-    setHeight(doc.documentElement.scrollHeight);
-    /* The web fonts arrive after the first layout and change line breaks. */
-    doc.fonts?.ready.then(() => setHeight(doc.documentElement.scrollHeight));
-  };
-  return (
-    <iframe
-      className="gr-mailpreview"
-      title={title}
-      srcDoc={html}
-      sandbox="allow-same-origin"
-      style={{ height }}
-      onLoad={(e) => measure(e.currentTarget)}
-    />
   );
 }
 

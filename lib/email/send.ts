@@ -1,4 +1,5 @@
 import nodemailer, { type Transporter } from "nodemailer";
+import { MailNotConfiguredError, sendAsMember, type Sender } from "@/lib/email/gmail";
 
 /* ============================================================
    Sending mail through Google Workspace — SERVER ONLY
@@ -21,24 +22,25 @@ import nodemailer, { type Transporter } from "nodemailer";
    outright rather than being silently rewritten.
    ============================================================ */
 
-export class MailNotConfiguredError extends Error {}
+export { MailNotConfiguredError };
 
 let cached: Transporter | null = null;
 
 export const mailConfigured = () => !!(process.env.GOOGLE_SMTP_USER && process.env.GOOGLE_SMTP_PASSWORD);
 
 /* ---------- who the sponsor sees it from ----------
-   Everything this app sends is sponsor correspondence, so it goes out as
-   sponsors@grensrock.be rather than as whichever personal account happens
-   to hold the App Password — a sponsor replying to a contract should reach
-   the sponsor mailbox, not one person's inbox.
+   What the app sends by itself (sign-in links, portal invitations, notices)
+   goes out as sponsors@grensrock.be rather than as whichever personal account
+   happens to hold the App Password, so a reply reaches the sponsor mailbox.
+   A mail a team member wrote goes out as them instead, once that is set up
+   (lib/email/gmail.ts).
 
    That address must therefore be a send-as alias (or delegated mailbox) of
    GOOGLE_SMTP_USER in Workspace. GOOGLE_SMTP_FROM overrides it, which is
    what a deployment whose account owns a different address sets. */
 export const SPONSORS_FROM = "Grensrock <sponsors@grensrock.be>";
 
-const fromAddress = () => process.env.GOOGLE_SMTP_FROM || SPONSORS_FROM;
+export const fromAddress = () => process.env.GOOGLE_SMTP_FROM || SPONSORS_FROM;
 
 /* ---------- staging must never reach a real sponsor ----------
    Staging runs against its own database, but that database is seeded from
@@ -141,14 +143,16 @@ export function composeForDelivery({ to, cc, subject, text, html }: Message) {
   };
 }
 
-export async function sendMail(message: Message) {
+/** Sends as `sender`, or as sponsors@grensrock.be without one. */
+export async function sendMail(message: Message, sender?: Sender | null) {
   const out = composeForDelivery(message);
-  await transport().sendMail({
-    from: fromAddress(),
+  const mail = {
     to: out.to.join(", "),
     cc: out.cc.length ? out.cc.join(", ") : undefined,
     subject: out.subject,
     text: out.text,
     html: out.html,
-  });
+  };
+  if (sender) await sendAsMember(sender, mail);
+  else await transport().sendMail({ from: fromAddress(), ...mail });
 }

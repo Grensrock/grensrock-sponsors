@@ -693,8 +693,8 @@ export const TEAM_TEXT: Record<string, [string, string]> = {
   ],
   "dlg.approvecustomnone": ["Op maat, voor {cost}, zonder voordelen.", "Op maat, for {cost}, with no benefits."],
   "dlg.approvemail": [
-    "Na de goedkeuring vertrekt de mail die {by} klaarzette naar {to}, met de verantwoordelijke in cc.",
-    "Once approved, the mail {by} prepared goes to {to}, with the responsible in cc.",
+    "Na de goedkeuring vertrekt de mail die {by} klaarzette naar {to}.",
+    "Once approved, the mail {by} prepared goes to {to}.",
   ],
   "dlg.approvenomail": [
     "Er staat nog geen mail klaar. Na de goedkeuring kan u ze meteen versturen.",
@@ -940,6 +940,7 @@ export const TEAM_TEXT: Record<string, [string, string]> = {
   "em.sending": ["Bezig met versturen…", "Sending…"],
   "em.sentto": ["Verzonden naar {to}.", "Sent to {to}."],
   "em.senttocc": ["Verzonden naar {to}, in cc {cc}.", "Sent to {to}, cc {cc}."],
+  "em.from": ["Van: {from}", "From: {from}"],
   "em.cc": [
     "In cc: {name}, verantwoordelijke voor deze sponsor.",
     "Cc: {name}, responsible for this sponsor.",
@@ -956,8 +957,8 @@ export const TEAM_TEXT: Record<string, [string, string]> = {
   ],
   "em.writelang": ["Schrijven in de taal van", "Write in the language of"],
   "em.holdintro": [
-    "De voordelen wijken af van de formule, dus een admin moet deze overeenkomst eerst goedkeuren. Zet de mail nu klaar: ze vertrekt naar de sponsor, met de verantwoordelijke in cc, zodra een admin goedkeurt.",
-    "The benefits differ from the formula, so an admin has to approve this agreement first. Prepare the mail now: it goes to the sponsor, with the responsible in cc, as soon as an admin approves.",
+    "De voordelen wijken af van de formule, dus een admin moet deze overeenkomst eerst goedkeuren. Zet de mail nu klaar: ze vertrekt naar de sponsor zodra een admin goedkeurt.",
+    "The benefits differ from the formula, so an admin has to approve this agreement first. Prepare the mail now: it goes to the sponsor as soon as an admin approves.",
   ],
   "em.alreadysent": [
     "Deze bevestiging werd al verstuurd op {when}. Opnieuw versturen mailt de gekozen contactpersonen nog eens, elk met hun eigen persoonlijke link.",
@@ -971,6 +972,87 @@ export const TEAM_TEXT: Record<string, [string, string]> = {
   "em.hold": ["Klaarzetten tot goedkeuring", "Prepare until approved"],
   "em.holding": ["Bezig met klaarzetten…", "Preparing…"],
   "em.heldto": ["Klaargezet. De mail vertrekt naar {to} zodra een admin de voordelen goedkeurt.", "Prepared. The mail goes to {to} as soon as an admin approves the benefits."],
+
+  /* ---------- a mail to the ticked sponsors (components/modals/SponsorMailModal.tsx) ---------- */
+  "sm.button": ["E-mail versturen", "Send email"],
+  "sm.title": ["E-mail naar {n} sponsors", "Email to {n} sponsors"],
+  "sm.titleone": ["E-mail naar {name}", "Email to {name}"],
+  "sm.notmine": [
+    "Niet inbegrepen, want u bent niet hun verantwoordelijke: {list}",
+    "Not included, because you are not their responsible: {list}",
+  ],
+  "sm.noemail": [
+    "Niet inbegrepen, want geen contactpersoon met een e-mailadres: {list}",
+    "Not included, because no contact person has an email address: {list}",
+  ],
+  "sm.everyone": ["Iedereen", "Everyone"],
+  "sm.noone": ["Niemand", "No one"],
+  "sm.count": [
+    "Gekozen: {n} van {total}. Elke contactpersoon krijgt een eigen e-mail.",
+    "Picked: {n} of {total}. Each contact person gets their own email.",
+  ],
+  "sm.language": ["Taal van het bericht", "Language of the message"],
+  "sm.otherlang": [
+    "Gekozen contactpersonen die een andere taal dan {lang} verkiezen: {n}. Ze krijgen dezelfde tekst.",
+    "Picked contacts who prefer a language other than {lang}: {n}. They get the same text.",
+  ],
+  "sm.onlylang": ["Enkel {lang}", "Only {lang}"],
+  "sm.fields": ["Persoonlijke velden", "Personal fields"],
+  "sm.fieldshint": [
+    "Klik op een veld om het in het bericht of het onderwerp te zetten. Het wordt voor elke contactpersoon ingevuld.",
+    "Click a field to put it in the message or the subject. It is filled in for each contact person.",
+  ],
+  "sm.designhint": [
+    "Een lege regel begint een nieuwe alinea, regels die met - beginnen worden een lijst, en {PORTAL} alleen op een regel wordt een knop.",
+    "A blank line starts a new paragraph, lines starting with - become a list, and {PORTAL} alone on a line becomes a button.",
+  ],
+  "sm.plainhint": [
+    "Zonder design vertrekt de tekst zoals u hem typt, zonder logo, knoppen of voettekst.",
+    "Without the design the text goes out as you type it, with no logo, buttons or footer.",
+  ],
+  "sm.look": ["Opmaak", "Look"],
+  "sm.design": ["Met Grensrock-design", "With Grensrock design"],
+  "sm.plain": ["Zonder design (persoonlijk)", "No design (personal)"],
+  "sm.field.FIRSTNAME": ["Voornaam van de contactpersoon", "First name of the contact person"],
+  "sm.field.LASTNAME": ["Achternaam van de contactpersoon", "Last name of the contact person"],
+  "sm.field.EMAIL": ["E-mailadres van de contactpersoon", "Email address of the contact person"],
+  "sm.field.COMPANY": ["Bedrijfsnaam van de sponsor", "Company name of the sponsor"],
+  "sm.field.ADDRESS": ["Adres van de sponsor", "Address of the sponsor"],
+  "sm.field.VATNUMBER": ["Btw-nummer van de sponsor", "VAT number of the sponsor"],
+  "sm.field.RESPONSIBLE": ["Verantwoordelijke voor de sponsor", "Team member responsible for the sponsor"],
+  "sm.field.PORTAL": ["Link naar het sponsorportaal", "Link to the sponsor portal"],
+  "sm.unknown": [
+    "Dit veld bestaat niet: {list}. Gebruik de knoppen bij Persoonlijke velden.",
+    "This field doesn't exist: {list}. Use the buttons under Personal fields.",
+  ],
+  "sm.blank": [
+    "Niet voor iedereen gekend. Het veld valt dan weg uit de tekst: {list}",
+    "Not known for everyone. The field is then left out of the text: {list}",
+  ],
+  "sm.noportal": [
+    "Nog geen portaaltoegang, dus deze contactpersonen kunnen zich niet aanmelden: {list}",
+    "No portal access yet, so these contacts can't sign in: {list}",
+  ],
+  "sm.previewfor": ["Voorbeeld voor", "Preview for"],
+  "sm.to": ["Aan: {to}", "To: {to}"],
+  "sm.nosubject": ["(nog geen onderwerp)", "(no subject yet)"],
+  "sm.send": ["Versturen ({n})", "Send ({n})"],
+  "sm.sending": ["Bezig met versturen… {done}/{total}", "Sending… {done}/{total}"],
+  "sm.keepopen": ["Laat dit venster open tot alles verstuurd is.", "Keep this window open until everything is sent."],
+  "sm.askone": ["Deze e-mail versturen naar {name}?", "Send this email to {name}?"],
+  "sm.askmany": [
+    "Deze e-mail versturen naar {n} contactpersonen van {m} sponsor(s)?",
+    "Send this email to {n} contact persons of {m} sponsor(s)?",
+  ],
+  "sm.senttag": ["verzonden", "sent"],
+  "sm.unsure": [
+    "De verbinding viel weg bij {name}. Het is niet zeker of die mail nog vertrok.",
+    "The connection dropped at {name}. It isn't certain whether that email still went out.",
+  ],
+  "sm.again": [
+    "Verzonden: {n}. Verstuurt u opnieuw, dan gaat de mail enkel naar wie hem nog niet kreeg.",
+    "Sent: {n}. If you send again, the email only goes to those who haven't had it yet.",
+  ],
 
   /* ---------- sponsor detail ---------- */
   "sd.refrequired": ["Vereist op contract & factuur", "Required on contract & invoice"],

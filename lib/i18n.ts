@@ -693,8 +693,8 @@ export const TEAM_TEXT: Record<string, [string, string]> = {
   ],
   "dlg.approvecustomnone": ["Op maat, voor {cost}, zonder voordelen.", "Op maat, for {cost}, with no benefits."],
   "dlg.approvemail": [
-    "Na de goedkeuring vertrekt de mail die {by} klaarzette naar {to}, met de verantwoordelijke in cc.",
-    "Once approved, the mail {by} prepared goes to {to}, with the responsible in cc.",
+    "Na de goedkeuring vertrekt de mail die {by} klaarzette naar {to}.",
+    "Once approved, the mail {by} prepared goes to {to}.",
   ],
   "dlg.approvenomail": [
     "Er staat nog geen mail klaar. Na de goedkeuring kan u ze meteen versturen.",
@@ -940,6 +940,7 @@ export const TEAM_TEXT: Record<string, [string, string]> = {
   "em.sending": ["Bezig met versturen…", "Sending…"],
   "em.sentto": ["Verzonden naar {to}.", "Sent to {to}."],
   "em.senttocc": ["Verzonden naar {to}, in cc {cc}.", "Sent to {to}, cc {cc}."],
+  "em.from": ["Van: {from}", "From: {from}"],
   "em.cc": [
     "In cc: {name}, verantwoordelijke voor deze sponsor.",
     "Cc: {name}, responsible for this sponsor.",
@@ -956,8 +957,8 @@ export const TEAM_TEXT: Record<string, [string, string]> = {
   ],
   "em.writelang": ["Schrijven in de taal van", "Write in the language of"],
   "em.holdintro": [
-    "De voordelen wijken af van de formule, dus een admin moet deze overeenkomst eerst goedkeuren. Zet de mail nu klaar: ze vertrekt naar de sponsor, met de verantwoordelijke in cc, zodra een admin goedkeurt.",
-    "The benefits differ from the formula, so an admin has to approve this agreement first. Prepare the mail now: it goes to the sponsor, with the responsible in cc, as soon as an admin approves.",
+    "De voordelen wijken af van de formule, dus een admin moet deze overeenkomst eerst goedkeuren. Zet de mail nu klaar: ze vertrekt naar de sponsor zodra een admin goedkeurt.",
+    "The benefits differ from the formula, so an admin has to approve this agreement first. Prepare the mail now: it goes to the sponsor as soon as an admin approves.",
   ],
   "em.alreadysent": [
     "Deze bevestiging werd al verstuurd op {when}. Opnieuw versturen mailt de gekozen contactpersonen nog eens, elk met hun eigen persoonlijke link.",

@@ -13,6 +13,7 @@ import { ACCEPT_PATH, LANGS, emptyContact, uid } from "@/lib/constants";
 import { contactName, contactsFor, sponsorContacts } from "@/lib/contacts";
 import { buildEmail, renderAgreementHtml } from "@/lib/email-templates";
 import { emailToStore, sameEmail, validateEmail } from "@/lib/email-validate";
+import { useMailSender } from "@/lib/use-mail-sender";
 import { userName } from "@/lib/users";
 import type { Contact, Deal, Edition, Language, PendingMail, Sponsor, TranslateFn, User } from "@/types";
 
@@ -95,11 +96,14 @@ export default function EmailModal({
   });
   const recipients = all.filter((c) => picked.includes(c.id));
 
+  const sender = useMailSender();
+
   /* Mirrors the route: no Cc without a usable address, nor for someone who is
-     already one of the recipients. */
+     already one of the recipients, or the one sending it. */
   const cc =
     responsible &&
     validateEmail(responsible.email)?.valid &&
+    !sameEmail(sender?.email, responsible.email) &&
     !recipients.some((c) => sameEmail(c.email, responsible.email))
       ? responsible
       : null;
@@ -300,6 +304,7 @@ export default function EmailModal({
               {needInvite.length > 0 && <> {t("em.willinvite")}</>}
             </p>
           )}
+          {recipients.length > 0 && sender && <p className="gr-muted">{t("em.from", { from: sender.from })}</p>}
           {recipients.length > 0 && cc && (
             <p className="gr-muted">{t("em.cc", { name: userName(cc) || cc.email })}</p>
           )}

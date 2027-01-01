@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { LANGS } from "@/lib/constants";
 import { deliverAgreement } from "@/lib/email/agreement";
+import { senderById, senderOf } from "@/lib/email/gmail";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { Language, PendingMail } from "@/types";
 
@@ -10,11 +11,11 @@ import type { Language, PendingMail } from "@/types";
    An admin approves benefits a team member set apart from the formula
    (0026), or an agreement they made Op maat (0028), and the agreement mail
    held for that approval goes out — to the
-   sponsor's contacts, with the responsible in Cc, exactly as it would have
-   gone without the wait (lib/email/agreement.ts).
+   sponsor's contacts, as the team member who prepared it, exactly as it
+   would have gone without the wait (lib/email/agreement.ts).
 
    A route rather than a plain update from the browser because of that
-   mail: the Workspace App Password must never reach a browser.
+   mail: the keys that send it must never reach a browser.
 
    The approval comes first and stands on its own. The held mail is the
    team member's, and a mail that can't go out right now is no reason to
@@ -87,6 +88,8 @@ export async function POST(request: NextRequest) {
       language: (Object.hasOwn(LANGS, held.language) ? held.language : "nl") as Language,
     },
     request.nextUrl.origin,
+    /* The admin themself if who prepared it isn't known, or has left. */
+    (await senderById(held.heldById)) || senderOf(user, caller),
   );
   if (!result.ok) return NextResponse.json({ approved: true, sent: null, mailError: result.error });
   return NextResponse.json({

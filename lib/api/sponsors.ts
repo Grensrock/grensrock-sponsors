@@ -121,7 +121,8 @@ export async function portalUpdateSponsorInfo(patch: Partial<Sponsor>): Promise<
 
 /* ----- a mail to the sponsors ticked in the list ----- */
 
-/** The next contact would fail on the same thing: signed out, or no mail set up. */
+/** The next contact would fail on the same thing: signed out, no mail set up, or
+    Google taking no more for now. */
 export class MailBlockedError extends Error {}
 
 /**

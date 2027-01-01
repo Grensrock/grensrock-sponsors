@@ -20,6 +20,7 @@ import {
 } from "@/lib/email/sponsor-mail";
 import { validateEmail } from "@/lib/email-validate";
 import { isNetworkError } from "@/lib/errors";
+import { useMailSender } from "@/lib/use-mail-sender";
 import { responsibleName } from "@/lib/users";
 import type { Contact, Language, Sponsor, TranslateFn, User } from "@/types";
 
@@ -100,6 +101,7 @@ export default function SponsorMailModal({
 
   /* The modal only ever opens on a click, so there is always a window here. */
   const [origin] = useState(() => window.location.origin);
+  const sender = useMailSender();
   const valuesFor = (r: Recipient) => mailValues(r.contact, r.sponsor, responsibleName(r.sponsor, users), origin);
 
   const names = (list: string[]) =>
@@ -361,6 +363,12 @@ export default function SponsorMailModal({
               </select>
             </Field>
             <p className="gr-muted" style={{ marginBottom: 8 }}>
+              {sender && (
+                <>
+                  {t("em.from", { from: sender.from })}
+                  <br />
+                </>
+              )}
               {t("sm.to", { to: shown.contact.email })}
               <br />
               {t("em.subject")}: {mail.subject || t("sm.nosubject")}

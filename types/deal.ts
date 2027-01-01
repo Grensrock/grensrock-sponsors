@@ -99,6 +99,8 @@ export interface PendingMail {
   language: Language;
   heldAt: string;
   heldBy: string;
+  /** Who prepared it, and so who it goes out as. Written by the database (0031). */
+  heldById?: string;
 }
 
 /* What the deal form works with: a partially filled agreement, plus the

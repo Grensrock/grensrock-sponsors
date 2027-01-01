@@ -1033,6 +1033,22 @@ export const TEAM_TEXT: Record<string, [string, string]> = {
     "Nog geen portaaltoegang, dus deze contactpersonen kunnen zich niet aanmelden: {list}",
     "No portal access yet, so these contacts can't sign in: {list}",
   ],
+  "sm.attachments": ["Bijlagen", "Attachments"],
+  "sm.addfile": ["+ Bijlage toevoegen", "+ Add attachment"],
+  "sm.removefile": ["{name} verwijderen", "Remove {name}"],
+  "sm.fileshint": [
+    "Iedereen krijgt dezelfde bijlagen. Samen hoogstens {max}.",
+    "Everyone gets the same attachments. At most {max} together.",
+  ],
+  "sm.filestoomuch": [
+    "Te veel bijlagen: samen {size}. Hoogstens {n} bestanden, samen {max}.",
+    "Too many attachments: {size} together. At most {n} files, {max} together.",
+  ],
+  "sm.uploading": ["Bijlagen opladen…", "Uploading attachments…"],
+  "sm.uploadfailed": [
+    "De bijlagen konden niet opgeladen worden, dus er is niets verstuurd. {error}",
+    "The attachments could not be uploaded, so nothing was sent. {error}",
+  ],
   "sm.previewfor": ["Voorbeeld voor", "Preview for"],
   "sm.to": ["Aan: {to}", "To: {to}"],
   "sm.nosubject": ["(nog geen onderwerp)", "(no subject yet)"],

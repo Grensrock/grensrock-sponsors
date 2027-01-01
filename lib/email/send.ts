@@ -93,6 +93,7 @@ export interface Message {
   /** The same message laid out (lib/email/layout.ts). Optional: a client that
       shows no HTML, and a message without one, fall back to the text. */
   html?: string;
+  attachments?: { filename: string; content: Buffer }[];
 }
 
 const addresses = (v?: string | string[]) => (Array.isArray(v) ? v : v ? [v] : []).map((a) => a.trim()).filter(Boolean);
@@ -152,6 +153,7 @@ export async function sendMail(message: Message, sender?: Sender | null) {
     subject: out.subject,
     text: out.text,
     html: out.html,
+    attachments: message.attachments,
   };
   if (sender) await sendAsMember(sender, mail);
   else await transport().sendMail({ from: fromAddress(), ...mail });

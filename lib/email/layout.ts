@@ -1,3 +1,4 @@
+import { stripMarks, writeMarks } from "@/lib/email/marks";
 import type { Language } from "@/types";
 
 /* ============================================================
@@ -19,6 +20,10 @@ import type { Language } from "@/types";
      - a short line ending in ":" over more lines becomes a section heading
    Anything else is a paragraph, so text that fits none of these still
    reads as written.
+
+   A mail the team writes to its sponsors can also hold formatting of its
+   own (`rich`, lib/email/marks.ts). Not the generated ones: a star in an
+   agreement is a star.
 
    Mail clients are not browsers: Gmail drops <style> rules it doesn't
    like and Outlook renders with Word. So the layout is tables with inline
@@ -47,6 +52,7 @@ const FONTS =
 const URL_ONLY = /^https?:\/\/\S+$/;
 const URL_ANY = /https?:\/\/[^\s<>"]+/g;
 const BULLET = /^\s*[•\-*]\s+(.*)$/;
+const NUMBERED = /^\s*(\d{1,3}[.)])\s+(.*)$/;
 const PAIR = /^([^:]+?)\s?:\s+(\S.*)$/;
 
 const esc = (s: string) =>
@@ -56,9 +62,10 @@ const esc = (s: string) =>
    not "Te factureren bedrag: … De facturatie volgt" cut at its colon. */
 const isLabel = (s: string) => s.trim().split(/\s+/).length <= 4 && !/[.,;!?]/.test(s) && !/https?:/.test(s);
 const isHeading = (line: string) => /:\s*$/.test(line) && isLabel(line.replace(/\s*:\s*$/, ""));
-const isPair = (line: string) => {
+const isPair = (line: string, rich: boolean) => {
   const m = PAIR.exec(line.trim());
-  return !!m && isLabel(m[1]);
+  /* "**Date:** 7 August" can't be cut at its colon: the bold runs across it. */
+  return !!m && isLabel(m[1]) && !(rich && /\*|__|\[/.test(stripMarks(m[1])));
 };
 
 /* Escapes the text and makes any link in it clickable. A sentence's full
@@ -66,15 +73,29 @@ const isPair = (line: string) => {
    French spaces off its : ; ! ? and « », and a narrow column would otherwise
    wrap them onto a line of their own. */
 const LINK = ` style="color:${PINK_DEEP};text-decoration:underline;"`;
-function inline(text: string, linkStyle = LINK) {
+function inline(text: string, rich: boolean, linkStyle = LINK) {
   text = text.replace(/ ([:;!?»])/g, "\u00a0$1").replace(/« /g, "«\u00a0");
+  const anchor = (url: string, words: string) =>
+    `<a href="${esc(url)}" target="_blank"${linkStyle}>${words}</a>`;
+  if (rich) {
+    return writeMarks(text, {
+      text: esc,
+      link: (url, words) => anchor(url, words ?? esc(url)),
+      wrap: (tag, inner) =>
+        tag === "b"
+          ? `<strong style="font-weight:600;">${inner}</strong>`
+          : tag === "i"
+            ? `<em>${inner}</em>`
+            : `<u>${inner}</u>`,
+    });
+  }
   let out = "";
   let last = 0;
   for (const m of text.matchAll(URL_ANY)) {
     const url = m[0].replace(/[.,;:!?)]+$/, "");
     const at = m.index ?? 0;
     out += esc(text.slice(last, at));
-    out += `<a href="${esc(url)}" target="_blank"${linkStyle}>${esc(url)}</a>`;
+    out += anchor(url, esc(url));
     last = at + url.length;
   }
   return out + esc(text.slice(last));
@@ -82,11 +103,12 @@ function inline(text: string, linkStyle = LINK) {
 
 const P = `margin:0 0 16px;font-family:${BODY};font-size:15px;line-height:24px;color:${INK};`;
 
-const paragraph = (lines: string[]) => `<p style="${P}">${lines.map((l) => inline(l.trim())).join("<br>")}</p>`;
+const paragraph = (lines: string[], rich: boolean) =>
+  `<p style="${P}">${lines.map((l) => inline(l.trim(), rich)).join("<br>")}</p>`;
 
-const heading = (line: string) =>
+const heading = (line: string, rich: boolean) =>
   `<p style="margin:26px 0 10px;font-family:${BODY};font-size:12px;line-height:16px;font-weight:600;` +
-  `letter-spacing:1.5px;text-transform:uppercase;color:${MUT};">${esc(line.replace(/\s*:\s*$/, ""))}</p>`;
+  `letter-spacing:1.5px;text-transform:uppercase;color:${MUT};">${inline(line.replace(/\s*:\s*$/, ""), rich)}</p>`;
 
 /* Outlook ignores padding on a link, so the cell carries the colour and,
    through mso-padding-alt, the size; everywhere else the whole padded
@@ -100,22 +122,26 @@ const button = (url: string, label: string) =>
 
 /* Bullets in the rainbow's colours, in turn — the stripe at the top, picked up
    again down the list. A cell rather than a list item, which Outlook indents
-   however it likes. */
-const list = (items: string[]) =>
+   however it likes. A numbered list has its numbers there, as typed. */
+type Item = { number?: string; text: string };
+const list = (items: Item[], rich: boolean) =>
   `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;">` +
   items
     .map(
       (item, i) =>
-        `<tr><td width="22" valign="top" style="padding:8px 0 0;">` +
-        `<div style="width:8px;height:8px;border-radius:4px;background:${RAINBOW[i % RAINBOW.length]};` +
-        `font-size:0;line-height:0;">&nbsp;</div></td>` +
+        (item.number
+          ? `<tr><td width="28" valign="top" style="padding:0 0 8px;font-family:${BODY};font-size:15px;` +
+            `line-height:24px;font-weight:600;color:${PINK_DEEP};">${esc(item.number)}</td>`
+          : `<tr><td width="22" valign="top" style="padding:8px 0 0;">` +
+            `<div style="width:8px;height:8px;border-radius:4px;background:${RAINBOW[i % RAINBOW.length]};` +
+            `font-size:0;line-height:0;">&nbsp;</div></td>`) +
         `<td style="padding:0 0 8px;font-family:${BODY};font-size:15px;line-height:24px;color:${INK};">` +
-        `${inline(item.trim())}</td></tr>`,
+        `${inline(item.text.trim(), rich)}</td></tr>`,
     )
     .join("") +
   `</table>`;
 
-const card = (lines: string[]) =>
+const card = (lines: string[], rich: boolean) =>
   `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" ` +
   `style="margin:0 0 24px;background:${PAPER};border:1px solid ${LINE};border-left:4px solid ${PINK};border-radius:8px;">` +
   `<tr><td style="padding:12px 18px;">` +
@@ -125,39 +151,43 @@ const card = (lines: string[]) =>
       const [, k, v] = PAIR.exec(line.trim()) as RegExpExecArray;
       return (
         `<tr><td valign="top" style="padding:5px 16px 5px 0;width:38%;font-family:${BODY};font-size:14px;` +
-        `line-height:22px;color:${MUT};">${esc(k)}</td>` +
+        `line-height:22px;color:${MUT};">${inline(k, rich)}</td>` +
         `<td valign="top" style="padding:5px 0;font-family:${BODY};font-size:15px;line-height:22px;` +
-        `font-weight:600;color:${INK};">${inline(v)}</td></tr>`
+        `font-weight:600;color:${INK};">${inline(v, rich)}</td></tr>`
       );
     })
     .join("") +
   `</table></td></tr></table>`;
 
-function block(lines: string[], buttons: Record<string, string>) {
+function block(lines: string[], buttons: Record<string, string>, rich: boolean) {
   let out = "";
   if (lines.length > 1 && isHeading(lines[0]) && !URL_ONLY.test(lines[1].trim())) {
-    out += heading(lines[0]);
+    out += heading(lines[0], rich);
     lines = lines.slice(1);
   }
-  if (lines.length > 1 && lines.every(isPair)) return out + card(lines);
+  if (lines.length > 1 && lines.every((l) => isPair(l, rich))) return out + card(lines, rich);
 
   let para: string[] = [];
-  let items: string[] = [];
+  let items: Item[] = [];
   const flush = () => {
-    if (para.length) out += paragraph(para);
-    if (items.length) out += list(items);
+    if (para.length) out += paragraph(para, rich);
+    if (items.length) out += list(items, rich);
     para = [];
     items = [];
   };
   for (const line of lines) {
     const t = line.trim();
     const bullet = BULLET.exec(line);
+    const numbered = rich ? NUMBERED.exec(line) : null;
     if (URL_ONLY.test(t)) {
       flush();
-      out += buttons[t] ? button(t, buttons[t]) : paragraph([t]);
+      out += buttons[t] ? button(t, buttons[t]) : paragraph([t], rich);
     } else if (bullet) {
-      if (para.length) flush();
-      items.push(bullet[1]);
+      if (para.length || items[0]?.number) flush();
+      items.push({ text: bullet[1] });
+    } else if (numbered) {
+      if (para.length || (items.length && !items[0].number)) flush();
+      items.push({ number: numbered[1], text: numbered[2] });
     } else {
       if (items.length) flush();
       para.push(line);
@@ -185,9 +215,11 @@ export interface EmailLayout {
   /** Links that become buttons, mapped to the button's words. A link must be
       alone on its line for this; any other stays a link in the text. */
   buttons?: Record<string, string>;
+  /** The text holds formatting (lib/email/marks.ts). */
+  rich?: boolean;
 }
 
-export function renderEmailHtml({ text, lang, heading: title, kicker, buttons = {} }: EmailLayout) {
+export function renderEmailHtml({ text, lang, heading: title, kicker, buttons = {}, rich = false }: EmailLayout) {
   const blocks = text
     .replace(/\r\n?/g, "\n")
     .split(/\n[ \t]*\n/)
@@ -197,8 +229,8 @@ export function renderEmailHtml({ text, lang, heading: title, kicker, buttons = 
   /* The inbox shows the start of the mail beside the subject. Without this it
      would be the header's "GRENS ROCK"; the line after the greeting says what
      the mail is about. */
-  const preview = (blocks[1] || blocks[0] || [])
-    .join(" ")
+  const start = (blocks[1] || blocks[0] || []).join(" ");
+  const preview = (rich ? stripMarks(start) : start)
     .replace(URL_ANY, "")
     .replace(/\s+/g, " ")
     .trim()
@@ -237,7 +269,7 @@ ${kicker ? `<div style="margin-top:12px;font-family:${BODY};font-size:11px;line-
 <tr><td style="font-size:0;line-height:0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>${stripe}</tr></table></td></tr>
 <tr><td bgcolor="#FFFFFF" class="gr-pad" style="background:#FFFFFF;padding:34px 36px 18px;border-radius:0 0 12px 12px;">
 <h1 class="gr-h1" style="margin:0 0 22px;font-family:${HEAD};font-size:24px;line-height:30px;font-weight:800;color:${INK};">${esc(title)}</h1>
-${blocks.map((b) => block(b, buttons)).join("\n")}
+${blocks.map((b) => block(b, buttons, rich)).join("\n")}
 </td></tr>
 <tr><td align="center" class="gr-pad" style="padding:22px 36px 8px;font-family:${BODY};font-size:12px;line-height:19px;color:${MUT};">
 ${esc(REPLY[lang] || REPLY.nl)}<br>
@@ -252,15 +284,44 @@ ${esc(REPLY[lang] || REPLY.nl)}<br>
 
 /* The same text with no layout at all, as if someone typed it in their own
    mail app: no logo, colours, button or footer. It is still HTML rather than
-   only the text part, which some mail apps show in a typewriter font. */
+   only the text part, which some mail apps show in a typewriter font.
+   Formatting is kept, with lists as a mail app makes them. */
 export function renderPlainEmailHtml(text: string, lang: Language) {
-  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  const parts: string[] = [];
+  let lines: string[] = [];
+  let items: { tag: "ul" | "ol"; number: string; text: string }[] = [];
+  const flush = () => {
+    if (lines.length) parts.push(`<div>${lines.map((l) => inline(l, true, "") || "&nbsp;").join("<br>\n")}</div>`);
+    if (items.length) {
+      const { tag, number } = items[0];
+      const start = tag === "ol" && parseInt(number) !== 1 ? ` start="${parseInt(number)}"` : "";
+      parts.push(
+        `<${tag}${start} style="margin:0;padding-left:28px;">` +
+          `${items.map((i) => `<li>${inline(i.text.trim(), true, "")}</li>`).join("")}</${tag}>`,
+      );
+    }
+    lines = [];
+    items = [];
+  };
+  for (const line of text.replace(/\r\n?/g, "\n").split("\n")) {
+    const numbered = NUMBERED.exec(line);
+    const bullet = BULLET.exec(line);
+    if (numbered || bullet) {
+      const tag = numbered ? "ol" : "ul";
+      if (lines.length || (items.length && items[0].tag !== tag)) flush();
+      items.push({ tag, number: numbered?.[1] || "", text: (numbered?.[2] ?? bullet?.[1]) || "" });
+    } else {
+      if (items.length) flush();
+      lines.push(line);
+    }
+  }
+  flush();
   return `<!doctype html>
 <html lang="${lang}">
 <head><meta charset="utf-8"></head>
 <body>
 <div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;">
-${lines.map((l) => inline(l, "")).join("<br>\n")}
+${parts.join("\n")}
 </div>
 </body>
 </html>`;

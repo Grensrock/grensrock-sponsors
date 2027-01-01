@@ -5,9 +5,12 @@ import Field from "@/components/ui/Field";
 import MailPreview from "@/components/ui/MailPreview";
 import Modal from "@/components/ui/Modal";
 import Tag from "@/components/ui/Tag";
+import { removeAttachments, uploadAttachments } from "@/lib/api/mail-attachments";
 import { MailBlockedError, sendSponsorMail } from "@/lib/api/sponsors";
 import { COMM_LABELS, LANGS, label, type CommKey } from "@/lib/constants";
 import { contactName, contactsFor, sponsorContacts } from "@/lib/contacts";
+import { MAX_ATTACHMENTS, MAX_ATTACHMENT_BYTES, fileSize, type StoredAttachment } from "@/lib/email/attachments";
+import { insertLink, toggleList, toggleMark, type Edit } from "@/lib/email/marks";
 import {
   MAIL_FIELDS,
   MAIL_STARTER,
@@ -28,6 +31,9 @@ import type { Contact, Language, Sponsor, TranslateFn, User } from "@/types";
    One text for everyone, with fields such as {FIRSTNAME} that are filled
    in per contact person, beside the mail as one of them gets it. Preview
    and sent mail are built by the same function (lib/email/sponsor-mail.ts).
+
+   Attachments are the same for everyone, and are uploaded once, just before
+   the first mail (lib/api/mail-attachments.ts).
 
    The mails go out one by one from here (app/api/sponsors/send-mail).
    Whoever got theirs is remembered, so when some fail, sending again only
@@ -93,6 +99,18 @@ export default function SponsorMailModal({
   const [written, setWritten] = useState<string | null>(null);
   const body = written ?? MAIL_STARTER[lang];
 
+  /* Kept here until the sending starts, and only then uploaded. */
+  const [files, setFiles] = useState<File[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const filesSize = files.reduce((n, f) => n + f.size, 0);
+  const tooMuch = files.length > MAX_ATTACHMENTS || filesSize > MAX_ATTACHMENT_BYTES;
+  const addFiles = (list: File[]) =>
+    setFiles((had) => [
+      ...had,
+      /* The same file picked twice. */
+      ...list.filter((f) => !had.some((h) => h.name === f.name && h.size === f.size && h.lastModified === f.lastModified)),
+    ]);
+
   const [previewId, setPreviewId] = useState("");
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [failed, setFailed] = useState<{ name: string; error: string }[]>([]);
@@ -111,6 +129,7 @@ export default function SponsorMailModal({
 
   /* ----- putting a field in the text ----- */
   const subjectRef = useRef<HTMLInputElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   /** Where the cursor last was; null before either was clicked. */
   const lastIn = useRef<"subject" | "body" | null>(null);
@@ -134,6 +153,49 @@ export default function SponsorMailModal({
     });
   };
 
+  /* ----- formatting the message ----- */
+  const [link, setLink] = useState<{ at: Edit; words: string; url: string } | null>(null);
+
+  const selection = (): Edit => {
+    const el = bodyRef.current;
+    if (lastIn.current !== null && el) return { text: body, from: el.selectionStart, to: el.selectionEnd };
+    const at = body.indexOf("\n\n") + 2;
+    return { text: body, from: at, to: at };
+  };
+  /* Typed in by the browser where it can, so that Ctrl+Z takes it back. */
+  const apply = (next: Edit) => {
+    const el = bodyRef.current;
+    if (!el) return;
+    let a = 0;
+    while (a < body.length && a < next.text.length && body[a] === next.text[a]) a++;
+    let z = 0;
+    while (z < Math.min(body.length, next.text.length) - a && body.at(-1 - z) === next.text.at(-1 - z)) z++;
+    const typed = next.text.slice(a, next.text.length - z);
+    lastIn.current = "body";
+    el.focus();
+    el.setSelectionRange(a, body.length - z);
+    if (!document.execCommand(typed ? "insertText" : "delete", false, typed)) setWritten(next.text);
+    requestAnimationFrame(() => el.setSelectionRange(next.from, next.to));
+  };
+  const format: Record<string, (e: Edit) => Edit> = {
+    b: (e) => toggleMark(e, "**"),
+    i: (e) => toggleMark(e, "*"),
+    u: (e) => toggleMark(e, "__"),
+    ul: (e) => toggleList(e, "bullet"),
+    ol: (e) => toggleList(e, "number"),
+  };
+  const startLink = () => {
+    const at = selection();
+    setLink({ at, words: at.text.slice(at.from, at.to).trim(), url: "" });
+  };
+  const linkReady = !!link && /^\S+$/.test(link.url.trim());
+  const addLink = () => {
+    if (!link || !linkReady) return;
+    /* Where it was asked for, unless the message was changed since. */
+    apply(insertLink(link.at.text === body ? link.at : selection(), link.words, link.url.trim()));
+    setLink(null);
+  };
+
   /* ----- what to look at before sending ----- */
   const unknown = unknownFields(`${subject}\n${body}`);
   const blanks = recipients
@@ -151,7 +213,8 @@ export default function SponsorMailModal({
     !!subject.trim() &&
     !!body.trim() &&
     body.trim() !== MAIL_STARTER[lang].trim() &&
-    unknown.length === 0;
+    unknown.length === 0 &&
+    !tooMuch;
 
   const shown = recipients.find((r) => r.contact.id === previewId) || recipients[0] || all[0];
   const draft = { subject, body, language: lang, plain };
@@ -161,10 +224,22 @@ export default function SponsorMailModal({
     setFailed([]);
     setStopped("");
     let missed = false;
+    setProgress({ done: 0, total: recipients.length });
+    setUploading(files.length > 0);
+    let attachments: StoredAttachment[];
+    try {
+      attachments = await uploadAttachments(files);
+    } catch (e) {
+      setStopped(t("sm.uploadfailed", { error: String((e as Error)?.message || e) }));
+      setProgress(null);
+      return;
+    } finally {
+      setUploading(false);
+    }
     for (const [i, r] of recipients.entries()) {
       setProgress({ done: i, total: recipients.length });
       try {
-        await sendSponsorMail(r.contact.id, draft);
+        await sendSponsorMail(r.contact.id, draft, attachments);
         setSent((s) => [...s, r.contact.id]);
       } catch (e) {
         missed = true;
@@ -181,6 +256,7 @@ export default function SponsorMailModal({
         setFailed((f) => [...f, { name: who(r), error }]);
       }
     }
+    await removeAttachments(attachments);
     setProgress(null);
     if (!missed) setFinished(true);
   };
@@ -339,17 +415,109 @@ export default function SponsorMailModal({
                 ))}
               </div>
             </Field>
-            <Field label={t("em.body")}>
+            <Field label={t("em.body")} group>
+              <div className="gr-fieldrow" style={{ marginBottom: 6 }}>
+                {Object.entries(format).map(([k, f]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    className={`gr-mini gr-format-${k}`}
+                    title={t(`sm.format.${k}`)}
+                    aria-label={t(`sm.format.${k}`)}
+                    onClick={() => apply(f(selection()))}
+                  >
+                    {t(`sm.formatkey.${k}`)}
+                  </button>
+                ))}
+                <button type="button" className="gr-mini" aria-expanded={!!link} onClick={startLink}>
+                  {t("sm.link")}
+                </button>
+              </div>
+              {link && (
+                <div
+                  className="gr-linkrow"
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter") return;
+                    e.preventDefault();
+                    addLink();
+                  }}
+                >
+                  <input
+                    aria-label={t("sm.linkwords")}
+                    placeholder={t("sm.linkwords")}
+                    value={link.words}
+                    onChange={(e) => setLink({ ...link, words: e.target.value })}
+                  />
+                  <input
+                    autoFocus
+                    aria-label={t("sm.linkurl")}
+                    placeholder={t("sm.linkurl")}
+                    value={link.url}
+                    onChange={(e) => setLink({ ...link, url: e.target.value })}
+                  />
+                  <button type="button" className="gr-mini" disabled={!linkReady} onClick={addLink}>
+                    {t("sm.linkadd")}
+                  </button>
+                  <button type="button" className="gr-mini" onClick={() => setLink(null)}>
+                    {t("common.cancel")}
+                  </button>
+                </div>
+              )}
               <textarea
+                aria-label={t("em.body")}
                 ref={bodyRef}
                 className="gr-emailedit"
                 rows={14}
                 value={body}
                 onFocus={() => (lastIn.current = "body")}
                 onChange={(e) => setWritten(e.target.value)}
+                onKeyDown={(e) => {
+                  const k = e.key.toLowerCase();
+                  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || !["b", "i", "u"].includes(k)) return;
+                  e.preventDefault();
+                  apply(format[k](selection()));
+                }}
               />
             </Field>
-            <p className="gr-muted">{t("sm.fieldshint")} {t(plain ? "sm.plainhint" : "sm.designhint")}</p>
+            <Field label={t("sm.attachments")} group>
+              {files.map((f, i) => (
+                <div key={`${f.name}-${f.size}-${f.lastModified}`} className="gr-attachment">
+                  <span>{f.name}</span>
+                  <span className="gr-muted">{fileSize(f.size)}</span>
+                  <button
+                    type="button"
+                    className="gr-mini"
+                    aria-label={t("sm.removefile", { name: f.name })}
+                    title={t("sm.removefile", { name: f.name })}
+                    onClick={() => setFiles((had) => had.filter((_, x) => x !== i))}
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+              <input
+                ref={fileRef}
+                type="file"
+                multiple
+                hidden
+                aria-label={t("sm.addfile")}
+                onChange={(e) => {
+                  addFiles([...(e.target.files || [])]);
+                  e.target.value = ""; // so a removed file can be picked again
+                }}
+              />
+              <button type="button" className="gr-mini" onClick={() => fileRef.current?.click()}>
+                {t("sm.addfile")}
+              </button>
+            </Field>
+            <p className="gr-muted" style={tooMuch ? { color: "var(--red)" } : undefined}>
+              {t(tooMuch ? "sm.filestoomuch" : "sm.fileshint", {
+                n: MAX_ATTACHMENTS,
+                max: fileSize(MAX_ATTACHMENT_BYTES),
+                size: fileSize(filesSize),
+              })}
+            </p>
+            <p className="gr-muted">{t("sm.fieldshint")} {t("sm.formathint")} {t(plain ? "sm.plainhint" : "sm.designhint")}</p>
           </div>
 
           <div>
@@ -372,6 +540,12 @@ export default function SponsorMailModal({
               {t("sm.to", { to: shown.contact.email })}
               <br />
               {t("em.subject")}: {mail.subject || t("sm.nosubject")}
+              {files.length > 0 && (
+                <>
+                  <br />
+                  {t("sm.attachments")}: {files.map((f) => f.name).join(", ")}
+                </>
+              )}
             </p>
             {/* Keyed, so switching loads a fresh frame: only the body is swapped
                 while typing, and the design's styles sit in the head. */}
@@ -415,7 +589,7 @@ export default function SponsorMailModal({
           {t("common.cancel")}
         </button>
         <button className="gr-btn" onClick={confirmSend} disabled={!ready || !!progress}>
-          {progress ? t("sm.sending", progress) : t("sm.send", { n: recipients.length })}
+          {uploading ? t("sm.uploading") : progress ? t("sm.sending", progress) : t("sm.send", { n: recipients.length })}
         </button>
       </div>
     </Modal>

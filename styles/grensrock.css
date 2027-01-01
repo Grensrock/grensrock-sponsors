@@ -486,6 +486,14 @@ svg.gr-picklines { position:absolute; inset:0; width:100%; height:100%; opacity:
 .gr-mailcompose { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,6fr); gap:0 22px;
   border:0; margin:0; padding:0; min-width:0; }
 @media (max-width:900px){ .gr-mailcompose { grid-template-columns:minmax(0,1fr); } }
+.gr-format-b { font-weight:800; }
+.gr-format-i { font-style:italic; }
+.gr-format-u { text-decoration:underline; }
+.gr-linkrow { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
+.gr-linkrow input { flex:1 1 150px; min-width:0; }
+.gr-attachment { display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:13.5px; }
+.gr-attachment > span:first-child { min-width:0; overflow-wrap:anywhere; }
+.gr-attachment > .gr-muted { margin:0; white-space:nowrap; }
 /* Every contact person of the ticked sponsors, which can be a hundred. */
 .gr-recipients { display:flex; flex-wrap:wrap; gap:6px; max-height:190px; overflow-y:auto; padding:2px; }
 .gr-fieldrow { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }

@@ -1,5 +1,6 @@
 import { formatAddress } from "@/lib/address";
 import { renderEmailHtml, renderPlainEmailHtml } from "@/lib/email/layout";
+import { shieldMarks, stripMarks, unshieldMarks } from "@/lib/email/marks";
 import type { Contact, Language, Sponsor } from "@/types";
 
 /* ============================================================
@@ -96,6 +97,8 @@ export function fillFields(text: string, values: MailValues): string {
   };
   return (
     text
+      /* Bold around a field with nothing to fill in would leave its stars. */
+      .replace(/(\*{1,3}|__)\{([^{}\n]*)\}\1/g, (all, _, raw) => (valueOf(raw) === "" ? `{${raw}}` : all))
       /* A field with nothing to fill in takes its line along when it has one to
          itself, and otherwise a space next to it: a sign-off without
          {RESPONSIBLE} keeps no gap, and "Beste {FIRSTNAME} {LASTNAME}," never
@@ -116,14 +119,19 @@ const PORTAL_BUTTON: Record<Language, string> = {
     becomes a button; without it, it stays a link. */
 export function buildSponsorMail(draft: SponsorMailDraft, values: MailValues) {
   const subject = fillFields(draft.subject, values).trim();
-  const text = fillFields(draft.body, values).trim();
+  /* All but the portal's address, which has to stay a link. */
+  const shielded = Object.fromEntries(
+    MAIL_FIELDS.map((f) => [f, f === "PORTAL" ? values[f] : shieldMarks(values[f])]),
+  ) as MailValues;
+  const body = fillFields(draft.body, shielded).trim();
   const html = draft.plain
-    ? renderPlainEmailHtml(text, draft.language)
+    ? renderPlainEmailHtml(body, draft.language)
     : renderEmailHtml({
-        text,
+        text: body,
+        rich: true,
         lang: draft.language,
         heading: subject,
         buttons: values.PORTAL ? { [values.PORTAL]: PORTAL_BUTTON[draft.language] } : {},
       });
-  return { subject, text, html };
+  return { subject, text: unshieldMarks(stripMarks(body)), html: unshieldMarks(html) };
 }

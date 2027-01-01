@@ -10,6 +10,7 @@ import { MailBlockedError, sendSponsorMail } from "@/lib/api/sponsors";
 import { COMM_LABELS, LANGS, label, type CommKey } from "@/lib/constants";
 import { contactName, contactsFor, sponsorContacts } from "@/lib/contacts";
 import { MAX_ATTACHMENTS, MAX_ATTACHMENT_BYTES, fileSize, type StoredAttachment } from "@/lib/email/attachments";
+import { insertLink, toggleList, toggleMark, type Edit } from "@/lib/email/marks";
 import {
   MAIL_FIELDS,
   MAIL_STARTER,
@@ -150,6 +151,49 @@ export default function SponsorMailModal({
       el.focus();
       el.setSelectionRange(caret, caret);
     });
+  };
+
+  /* ----- formatting the message ----- */
+  const [link, setLink] = useState<{ at: Edit; words: string; url: string } | null>(null);
+
+  const selection = (): Edit => {
+    const el = bodyRef.current;
+    if (lastIn.current !== null && el) return { text: body, from: el.selectionStart, to: el.selectionEnd };
+    const at = body.indexOf("\n\n") + 2;
+    return { text: body, from: at, to: at };
+  };
+  /* Typed in by the browser where it can, so that Ctrl+Z takes it back. */
+  const apply = (next: Edit) => {
+    const el = bodyRef.current;
+    if (!el) return;
+    let a = 0;
+    while (a < body.length && a < next.text.length && body[a] === next.text[a]) a++;
+    let z = 0;
+    while (z < Math.min(body.length, next.text.length) - a && body.at(-1 - z) === next.text.at(-1 - z)) z++;
+    const typed = next.text.slice(a, next.text.length - z);
+    lastIn.current = "body";
+    el.focus();
+    el.setSelectionRange(a, body.length - z);
+    if (!document.execCommand(typed ? "insertText" : "delete", false, typed)) setWritten(next.text);
+    requestAnimationFrame(() => el.setSelectionRange(next.from, next.to));
+  };
+  const format: Record<string, (e: Edit) => Edit> = {
+    b: (e) => toggleMark(e, "**"),
+    i: (e) => toggleMark(e, "*"),
+    u: (e) => toggleMark(e, "__"),
+    ul: (e) => toggleList(e, "bullet"),
+    ol: (e) => toggleList(e, "number"),
+  };
+  const startLink = () => {
+    const at = selection();
+    setLink({ at, words: at.text.slice(at.from, at.to).trim(), url: "" });
+  };
+  const linkReady = !!link && /^\S+$/.test(link.url.trim());
+  const addLink = () => {
+    if (!link || !linkReady) return;
+    /* Where it was asked for, unless the message was changed since. */
+    apply(insertLink(link.at.text === body ? link.at : selection(), link.words, link.url.trim()));
+    setLink(null);
   };
 
   /* ----- what to look at before sending ----- */
@@ -371,14 +415,68 @@ export default function SponsorMailModal({
                 ))}
               </div>
             </Field>
-            <Field label={t("em.body")}>
+            <Field label={t("em.body")} group>
+              <div className="gr-fieldrow" style={{ marginBottom: 6 }}>
+                {Object.entries(format).map(([k, f]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    className={`gr-mini gr-format-${k}`}
+                    title={t(`sm.format.${k}`)}
+                    aria-label={t(`sm.format.${k}`)}
+                    onClick={() => apply(f(selection()))}
+                  >
+                    {t(`sm.formatkey.${k}`)}
+                  </button>
+                ))}
+                <button type="button" className="gr-mini" aria-expanded={!!link} onClick={startLink}>
+                  {t("sm.link")}
+                </button>
+              </div>
+              {link && (
+                <div
+                  className="gr-linkrow"
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter") return;
+                    e.preventDefault();
+                    addLink();
+                  }}
+                >
+                  <input
+                    aria-label={t("sm.linkwords")}
+                    placeholder={t("sm.linkwords")}
+                    value={link.words}
+                    onChange={(e) => setLink({ ...link, words: e.target.value })}
+                  />
+                  <input
+                    autoFocus
+                    aria-label={t("sm.linkurl")}
+                    placeholder={t("sm.linkurl")}
+                    value={link.url}
+                    onChange={(e) => setLink({ ...link, url: e.target.value })}
+                  />
+                  <button type="button" className="gr-mini" disabled={!linkReady} onClick={addLink}>
+                    {t("sm.linkadd")}
+                  </button>
+                  <button type="button" className="gr-mini" onClick={() => setLink(null)}>
+                    {t("common.cancel")}
+                  </button>
+                </div>
+              )}
               <textarea
+                aria-label={t("em.body")}
                 ref={bodyRef}
                 className="gr-emailedit"
                 rows={14}
                 value={body}
                 onFocus={() => (lastIn.current = "body")}
                 onChange={(e) => setWritten(e.target.value)}
+                onKeyDown={(e) => {
+                  const k = e.key.toLowerCase();
+                  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || !["b", "i", "u"].includes(k)) return;
+                  e.preventDefault();
+                  apply(format[k](selection()));
+                }}
               />
             </Field>
             <Field label={t("sm.attachments")} group>
@@ -419,7 +517,7 @@ export default function SponsorMailModal({
                 size: fileSize(filesSize),
               })}
             </p>
-            <p className="gr-muted">{t("sm.fieldshint")} {t(plain ? "sm.plainhint" : "sm.designhint")}</p>
+            <p className="gr-muted">{t("sm.fieldshint")} {t("sm.formathint")} {t(plain ? "sm.plainhint" : "sm.designhint")}</p>
           </div>
 
           <div>
